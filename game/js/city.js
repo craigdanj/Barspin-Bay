@@ -1,7 +1,7 @@
 // The city: 36 blocks on an island. Tall buildings are set back from the far sides of their block so they never hide a street.
 import { M, T } from './geo.js';
 import { R, WALK, HALF, EDGE, hasV, hasH, prim, solid, heightAt, inWater, boxDist, dish, LAKE, lakeR, LONG, longR, BASIN, BOWL, bowlY } from './surface.js';
-import { nearRoute } from './routes.js';
+import { nearRoute, ROUTES } from './routes.js';
 import { makeKit, carGeo, AMB, COOL } from './kit.js';
 import { centre } from './centre.js';
 
@@ -141,7 +141,11 @@ export function buildCity() {
   {
     lay(B(4, 2, 5, 2), M.dirt, T.dirt, [rect(83, -45, 132, -11)]);
     const hump = (x, z, a, b, r, h) => h * Math.exp(-(((x - a) ** 2 + (z - b) ** 2) / (r * r))), fade = (x, z) => Math.min(1, Math.max(0, -boxDist(x, z, 107.5, -28, 49, 34, 1) / 4));
-    land(83, -45, 132, -11, .8, (x, z) => WALK + fade(x, z) * (hump(x, z, 94, -34, 6, 2.6) + hump(x, z, 107, -22, 6.5, 2.4) + hump(x, z, 121, -34, 6, 2.7) + hump(x, z, 94, -18, 4, 1.4) + hump(x, z, 108, -37, 4, 1.5) + hump(x, z, 124, -18, 4.5, 1.8)), (x, z, h) => h > 1.3 ? [M.sand, T.dirt] : [M.dirt, T.dirt]);
+    const site = land(83, -45, 132, -11, .8, (x, z) => WALK + fade(x, z) * (hump(x, z, 94, -34, 6, 2.6) + hump(x, z, 107, -22, 6.5, 2.4) + hump(x, z, 121, -34, 6, 2.7) + hump(x, z, 94, -18, 4, 1.4) + hump(x, z, 108, -37, 4, 1.5) + hump(x, z, 124, -18, 4.5, 1.8)), (x, z, h) => h > 1.75 ? [M.sand, T.dirt] : [M.dirt, T.dirt]);
+    for (const [x, z] of [[94, -34], [107, -22], [121, -34], [94, -18], [108, -37], [124, -18]]) { // sand caps: a smooth edge at one height round each mound
+      const N = 36, RINGS = 7, c = G.vert([x, site.at(x, z) + .05, z], [0, 1, 0], M.sand, 0, 0, 0, T.dirt), v = Array.from({ length: N }, (_, i) => { const a = i / N * PI * 2, dx = Math.cos(a), dz = Math.sin(a); let r = .3; while (r < 7 && site.at(x + dx * r, z + dz * r) > 1.3) r += .05; return Array.from({ length: RINGS }, (_, k) => { const q = r * (k + 1) / RINGS, X = x + dx * q, Z = z + dz * q, e = .4, gx = (site.at(X + e, Z) - site.at(X - e, Z)) / (2 * e), gz = (site.at(X, Z + e) - site.at(X, Z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); return G.vert([X, site.at(X, Z) + .05, Z], [-gx / l, 1 / l, -gz / l], M.sand, 0, 0, 0, T.dirt); }); });
+      for (let i = 0; i < N; i++) { const a = v[i], b = v[(i + 1) % N]; G.ix.push(c, b[0], a[0]); for (let k = 0; k < RINGS - 1; k++) G.ix.push(a[k], b[k], a[k + 1], b[k], b[k + 1], a[k + 1]); }
+    }
     // Dirt line along the back fence
     for (const [x, f] of [[92, 3], [111, 4], [131, 5], [152, 6]]) table(x, -54, PI / 2, 4.4, 1.25, 4, f, 5, { y0: WALK, chev: x === 92 });
     // Half-built floors
@@ -165,6 +169,9 @@ export function buildCity() {
     const p1 = (x, z) => -Math.min(boxDist(x, z, 98, 36, 15, 11, 5), 99), p2 = (x, z) => -boxDist(x, z, 118, 36, 13, 13, 6.4);
     suburb(4, 3, { tight: 1, holes: [rect(88, 27, 128, 45)], keep: (x, z) => x > 86 && x < 130 && z > 25 && z < 47 });
     land(88, 27, 128, 45, .5, (x, z) => WALK + dish(p1(x, z), 3.4, 1.7) + dish(p2(x, z), 3.8, 2), (x, z) => { const s = Math.max(p1(x, z), p2(x, z)); return s < -1.6 ? [M.grass, T.grass] : s < .1 ? [M.walk, T.pavers] : s < 3.4 ? [M.skateB, T.slab] : [M.court, T.slab]; });
+    // Smooth rings cover the stepped edges of the terrain grid: round each deck, and round the painted floor
+    const oval = (x, z, w, d, r) => { const o = []; for (const [sx, sz, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 10; i++) { const t = (a + i / 10) * PI / 2; o.push([x + sx * (w / 2 - r) + Math.cos(t) * r, z + sz * (d / 2 - r) + Math.sin(t) * r]); } return o; };
+    for (const [x, w, d, r, b, D] of [[98, 15, 11, 5, 3.4, 1.7], [118, 13, 13, 6.4, 3.8, 2]]) { G.ribbon(oval(x, 36, w + 3.2, d + 3.2, r + 1.6), 1, WALK + .025, M.stone, T.mark, 0, true); G.ribbon(oval(x, 36, w - 2 * b + .3, d - 2 * b + .3, Math.max(1.2, r - b)), .9, WALK - D + .05, M.trim, T.mark, 0, true); }
     coping(98, 36, 15, 11, 5); coping(118, 36, 13, 13, 6.4); umbrella(108.4, 28.5); for (const [x, z] of [[96, 28.6], [100, 28.6]]) S.box(x, .25, z, .8, .2, 2, M.trim); light(98, 36, 13, COOL, .7); light(118, 36, 13, COOL, .7);
   }
   suburb(5, 3); suburb(2, 5); { const b = B(5, 3); G.ribbon([[b.x0 + 4, b.z0 + 30], [b.x0 + 30, b.z0 + 28], [b.x1 - 4, b.z0 + 30]], 3, WALK + .03, M.path, T.dirt); table(b.x0 + 30, b.z0 + 29, PI / 2, 3.6, .9, 3.6, 2.5, 4, { y0: WALK }); }
@@ -175,24 +182,35 @@ export function buildCity() {
     umbrella(29, 158); umbrella(29, 176); cart(55, 178); rail([56, .85, 158], [56, .85, 172]);
   }
 
+  // A smooth path laid over a terrain grid, seven points across so it bends with the ground
+  const trail = (t, pts, half, mat, lift, closed) => {
+    const n = pts.length, at = i => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))], row = i => {
+      const p = at(i), a = at(i - 1), b = at(i + 1), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, sx = -(b.z - a.z) / l, sz = (b.x - a.x) / l, e = .3;
+      return Array.from({ length: 7 }, (_, k) => { const u = (k / 3 - 1) * half, x = p.x + sx * u, z = p.z + sz * u, dx = (t.at(x + e, z) - t.at(x - e, z)) / (2 * e), dz = (t.at(x, z + e) - t.at(x, z - e)) / (2 * e), q = Math.hypot(dx, 1, dz); return G.vert([x, t.at(x, z) + lift, z], [-dx / q, 1 / q, -dz / q], mat, 0, 0, 0, T.dirt); });
+    };
+    let last = row(0); for (let i = 1; i < n + (closed ? 1 : 0); i++) { const r = row(i); for (let k = 0; k < 6; k++) G.ix.push(last[k], r[k], last[k + 1], last[k + 1], r[k], r[k + 1]); last = r; }
+  };
+
   /* ---------- Kite Hill ---------- */
   {
     const H = { x: -146, z: 146 }, top = (x, z) => { const t = Math.min(1, Math.max(0, 1 - (Math.hypot(x - H.x, z - H.z) - 7) / 52)); return WALK + 10 * t * t * (3 - 2 * t); }; lay(B(0, 4, 1, 5), null);
-    const ped = Array.from({ length: 64 }, (_, k) => { const t = k / 63, a = PI * .35 + t * PI * 2.9, r = 58 - t * 50; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r]; }), path = (x, z) => ped.some(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < 3.4);
-    land(-206, 82, -82, 206, 1.25, top, (x, z, h) => nearRoute(x, z) < 1.7 ? [M.dirt, T.dirt] : path(x, z) ? [M.path, T.dirt] : [h > 7 ? M.grass2 : M.grass, T.grass]);
+    const ped = Array.from({ length: 280 }, (_, k) => { const t = k / 279, a = PI * .35 + t * PI * 2.9, r = 58 - t * 50; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r]; }), path = (x, z) => ped.some(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < 6);
+    const hill = land(-206, 82, -82, 206, 1.25, top, () => [M.grass, T.grass]); trail(hill, ped.map(([x, z]) => ({ x, z })), 1.5, M.path, .06);
+    trail(hill, ROUTES.hill.filter(p => p.x > -205 && p.x < -83 && p.z > 83 && p.z < 205), 1.8, M.dirt, .08);
     for (const [x, z, r, h, d] of [[-129, 143.9, 1.84, 1.2, 4.4], [-108.6, 137.5, 1.84, 1.3, 4.4]]) ramp(x, z, 5, d, h, r, 1.5, M.wood, { y0: heightAt(x, z) - .1, chev: 1, sink: 1.2, drape: 1 });
     for (const [x, z, a] of [[-160, 128, 3.7], [-134, 168, .6], [-168, 160, 5.2], [-120, 160, .9]]) table(x, z, a, 4, 1, 4, 2.4, 4.6, { y0: heightAt(x, z) - .1 });
     S.cyl(-152, 9.9, 141, 2.8, 2.8, .3, M.stone, { seg: 8 }); for (let k = 0; k < 6; k++) S.cyl(-152 + Math.cos(k * 1.047) * 2.4, 10.2, 141 + Math.sin(k * 1.047) * 2.4, .1, .1, 2.6, M.trim, { seg: 5 }); S.cyl(-152, 12.8, 141, 3.3, .2, 1.5, M.accA, { seg: 8 }); prim({ x: -152, z: 141, w: 4.4, d: 4.4, y0: 0, h: 12.8, e: 0, c: 1, s: 0 }); light(-152, 141, 9, AMB, 1);
     for (let n = 0, k = 0; k < 900 && n < 74; k++) { const x = rr(-203, -85), z = rr(85, 203); if (nearRoute(x, z) < 4.5 || path(x, z) || Math.hypot(x - H.x, z - H.z) < 11 || Math.hypot(x + 160, z - 128) < 9 || Math.hypot(x + 134, z - 168) < 9 || Math.hypot(x + 168, z - 160) < 9 || Math.hypot(x + 120, z - 160) < 9 || K.trees.some(t => Math.hypot(t.x - x, t.z - z) < 5)) continue; tree(x, z, rr(.8, 1.4), RND() < .3 ? 2 : RND() < .3 ? 3 : undefined); n++; }
-    ped.forEach((p, k) => { if (k % 9 === 4 && nearRoute(p[0], p[1]) > 4) lamp(p[0] + 2, p[1] + 1, -1, 0); });
+    ped.forEach((p, k) => { if (k % 40 === 18 && nearRoute(p[0], p[1]) > 4) lamp(p[0] + 2, p[1] + 1, -1, 0); });
   }
 
   /* ---------- dirt track ---------- */
   {
-    lay(B(2, 4, 3, 4), M.grass, T.grass, [rect(-61.9, 82.1, 61.9, 133.9)]);
+    lay(B(2, 4, 3, 4), null);
     const berm = (x, z, cx, cz, q) => { const r = Math.hypot(x - cx, z - cz), side = Math.min(1, Math.max(0, (x - cx) * q / 5 + .3)); return side * (r < 5 ? 0 : r < 9.4 ? 1.5 * Math.pow((r - 5) / 4.4, 1.7) : Math.max(0, 1.5 * (1 - (r - 9.4) / 2))); };
     const roll = (x, z) => x > 2 && x < 34 ? .36 * (1 - Math.cos((x - 2) / 32 * PI * 12)) * Math.min(1, Math.max(0, 3 - Math.abs(z - 90))) : 0;
-    land(-61.9, 82.1, 61.9, 133.9, .8, (x, z) => WALK + Math.max(berm(x, z, 50, 96, 1), berm(x, z, 50, 120, 1), berm(x, z, -44, 108, -1)) + roll(x, z), (x, z) => nearRoute(x, z) < 2.6 ? [M.dirt, T.dirt] : [nearRoute(x, z) < 3.4 ? M.grass2 : M.grass, T.grass]);
+    const ground = land(-62, 82, 62, 134, .8, (x, z) => WALK + Math.max(berm(x, z, 50, 96, 1), berm(x, z, 50, 120, 1), berm(x, z, -44, 108, -1)) + roll(x, z), (x, z) => nearRoute(x, z) < (x > 1 && x < 35 && z < 94 ? 2.8 : 1.9) ? [M.dirt, T.dirt] : [M.grass, T.grass], .006);
+    trail(ground, ROUTES.track, 2.7, M.dirt, .04, true);
     table(8, 102, -PI / 2, 5, 1.2, 4.4, 4, 5.4, { y0: WALK }); table(-16, 114, PI / 2, 5, 1.1, 4.2, 3, 5, { y0: WALK }); table(17, 114, PI / 2, 5, 1.3, 4.4, 5, 5.6, { y0: WALK }); table(22, 126, -PI / 2, 5, 1.2, 4.4, 4, 5.4, { y0: WALK }); table(-14, 126, -PI / 2, 5, 1.4, 4.6, 6, 6, { y0: WALK });
     for (const z of [86.2, 93.8]) { S.cyl(-36, 0, z, .2, .2, 5, M.black, { seg: 6 }); solid(-36, z, .5, .5, 5); } S.box(-36, 4.4, 90, .4, 1.3, 7.8, M.ride); strip(-37.4, 87, -36.4, 93, WALK + .03, M.paint, T.mark);
     for (let k = 0; k < 3; k++) S.box(-14 + k * .1, 0, 85.4 - k * 1, 26, .5 + k * .55, 1, M.wood, { type: T.wood }); solid(-14, 84.4, 26, 3, 1.6); for (const x of [-30, -10, 10, 30, 46]) for (const z of [96, 108, 120]) if (nearRoute(x, z) > 4) { S.cyl(x, .1, z, .5, .5, .5, M.black, { seg: 10 }); S.cyl(x, .6, z, .5, .5, .3, M.trim, { seg: 10 }); solid(x, z, 1, 1, .9); }
