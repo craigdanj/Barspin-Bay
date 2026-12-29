@@ -19,12 +19,13 @@ export class Input {
       const s = this.stick; if (s && s.id === e.pointerId) { let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), R = this.R; if (l > R * 1.5) { s.x += dx * (1 - R * 1.5 / l); s.y += dy * (1 - R * 1.5 / l); base.style.left = s.x + 'px'; base.style.top = s.y + 'px'; } const k = Math.min(1, R / (l || 1)); s.dx = dx * k / R; s.dy = -dy * k / R; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; }
       const p = this.pad; if (p && p.id === e.pointerId) { const dx = x - p.x, dy = y - p.y; if (Math.hypot(dx, dy) > 26) { const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; if (act.trick(FLICK[k])) p.used = true; p.x = x; p.y = y; } }
     });
-    const up = e => { if (e.pointerType === 'mouse') this.mouse = null; if (this.stick?.id === e.pointerId) { this.stick = null; base.classList.remove('on'); } const p = this.pad; if (p?.id === e.pointerId) { if (!p.used && !p.hopped && performance.now() - p.t < 260) act.trick(FLICK.tap); this.pad = null; } }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, up); canvas.addEventListener('contextmenu', e => e.preventDefault());
+    const up = e => { if (e.pointerType === 'mouse') this.mouse = null; if (this.stick?.id === e.pointerId) this.rest(); const p = this.pad; if (p?.id === e.pointerId) { if (!p.used && !p.hopped && performance.now() - p.t < 260) act.trick(FLICK.tap); this.pad = null; } }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, up); canvas.addEventListener('contextmenu', e => e.preventDefault());
     $('boost').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act.boost(); });
     addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) act.pause(); return; } if (!this.live) return; if (KEYS[e.code] || e.code === 'Space') e.preventDefault(); if (e.repeat) return; document.body.classList.remove('touch'); this.keys.add(e.code); if (e.code === 'Space') act.hop(); if (e.code.startsWith('Shift')) act.boost(); if (e.code === 'KeyM') act.map(); if (e.code === 'KeyE' || e.code === 'Enter') act.go(); const k = +e.key; if (k >= 1 && k <= 5) act.trick(k - 1); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.clear());
   }
-  clear() { this.keys.clear(); this.stick = this.pad = this.mouse = null; document.getElementById('stick').classList.remove('on'); }
+  rest() { this.stick = null; const b = document.getElementById('stick'); b.classList.remove('on'); b.style.left = b.style.top = b.firstElementChild.style.transform = ''; }
+  clear() { this.keys.clear(); this.pad = this.mouse = null; this.rest(); }
   press(p, i, f) { const v = !!p.buttons[i]?.pressed; if (v && !this.btn[i]) f(); this.btn[i] = v; }
   read(hero, view) {
     const p = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g?.connected && g.mapping === 'standard') : null; let x = 0, y = 0;

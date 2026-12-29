@@ -1,6 +1,6 @@
 // Starts everything and runs the loop.
 import { buildCity } from './city.js';
-import { View, QUALITY } from './view.js';
+import { View } from './view.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
@@ -17,7 +17,7 @@ if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch')
 const BUZZ = { hop: 'light', land: 'medium', grind: 'medium', crash: 'heavy', splash: 'heavy', bump: 'medium', token: 'light', gap: 'success', result: 'success', boost: 'medium' };
 const app = {
   sound, view, canBuzz: !!native || 'vibrate' in navigator, paused: false, mode: 'title',
-  buzz(k) { const b = BUZZ[k]; if (!b || !app.game.save.set.buzz || app.game.demo) return; native ? post({ buzz: b }) : navigator.vibrate?.({ light: 8, medium: 16, heavy: 40, success: [12, 40, 20] }[b]); },
+  buzz(k) { const b = BUZZ[k]; if (!b || !app.game.save.set.buzz || app.game.demo) return; native ? post({ buzz: b }) : navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.({ light: 8, medium: 16, heavy: 40, success: [12, 40, 20] }[b]); },
   store() { const s = JSON.stringify(app.game.save); try { localStorage.setItem(KEY, s); } catch { } post({ save: s }); },
   apply() { const S = app.game.save.set; sound.mute(!S.sound); view.zoom = [31, 38, 48][S.cam]; const q = S.quality === 'auto' ? 'high' : S.quality; if (app.q !== S.quality) { app.q = S.quality; view.quality(q); perf.reset(q); } },
   set(mode, screen) { app.mode = mode; app.paused = mode !== 'play' && mode !== 'title'; input.live = mode === 'play'; input.clear(); if (screen) ui.screen(screen); },
@@ -25,8 +25,14 @@ const app = {
   title() { const g = app.game; g.quit(); g.demo = g.hero.demo = true; g.combo = null; g.way = null; ui.combo(null); ui.offer(null); g.hero.snap(); app.set('title', 'title'); ui.titleStat(g); app.store(); },
   go() { const g = app.game, j = g.offer; if (app.mode !== 'play' || !j) return; if (g.canStart(j)) { g.begin(j); ui.offer(null); } else if (g.won >= (j.need || 0)) { g.skip = j.when === 'night' ? 20.6 : 7.5; g.save.set.clock = 'moving'; } }
 };
-const perf = { reset(q) { Object.assign(perf, { avg: .016, n: 0, was: 0, stop: false, base: QUALITY[q].dpr }); }, watch(dt) { // in Auto, lower the sharpness if frames run late, but only if that helps
-  if (app.game.save.set.quality !== 'auto' || document.hidden || dt > .2 || perf.stop) return; perf.avg += (dt - perf.avg) * .04; if (++perf.n < 90) return; if (perf.was) { if (perf.avg > perf.was * .92) { view.dpr = perf.prev; view.W = 0; perf.stop = true; return; } perf.was = 0; } if (perf.avg > .0205 && view.dpr > .9) { perf.prev = view.dpr; perf.was = perf.avg; view.dpr = Math.max(.9, view.dpr * .8); view.W = 0; perf.n = 0; } } };
+const STEPS = ['high', 'medium', 'low'], perf = { // in Auto, step the graphics down if frames run late, but only if that helps
+  reset(q) { Object.assign(perf, { avg: .016, n: 0, was: 0, stop: false, at: STEPS.indexOf(q) }); },
+  watch(dt) {
+    if (app.game.save.set.quality !== 'auto' || document.hidden || dt > .2 || perf.stop) return; perf.avg += (dt - perf.avg) * .04; if (++perf.n < 120) return;
+    if (perf.was) { if (perf.avg > perf.was * .94) { view.quality(STEPS[--perf.at]); perf.stop = true; return; } perf.was = 0; }
+    if (perf.avg > .0205 && perf.at < 2) { perf.was = perf.avg; view.quality(STEPS[++perf.at]); perf.n = 0; }
+  }
+};
 
 const tell = (k, e) => {
   const g = app.game, h = g?.hero; if (!g) return; const demo = g.demo; if (!demo) { sound.play(k, e); app.buzz(k); }
@@ -41,9 +47,9 @@ const act = { hop: () => app.game.hero.hop(), trick: k => { const ok = app.game.
 const input = new Input($('stage'), act); perf.reset('high'); app.apply(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sound.wake(), true);
 
 /* First ride: one short tip at a time, each shown until it is done */
-const touch = () => document.body.classList.contains('touch'), TIPS = [['ride', () => touch() ? 'Slide your left thumb to ride' : 'Ride with W A S D, or hold the mouse'], ['hop', () => touch() ? 'Tap the right side to hop' : 'Press Space to hop'], ['trick', () => touch() ? 'Hop, then flick your right thumb to do a trick' : 'In the air, press 1 to 5 for a trick'], ['boost', () => touch() ? 'Tap Boost for a burst of speed' : 'Press Shift for a burst of speed'], ['job', () => 'Ride into a ring to start a job, or open the map to find one']];
-function lesson() { const s = app.game.save.seen, t = TIPS.find(t => !s[t[0]]); if (!t || app.mode !== 'play' || app.game.job) return; ui.hint(t[1](), t[0] === 'job' ? 8 : 60); if (t[0] === 'job') s.job = 1; }
-function learned(k, ok) { const s = app.game.save.seen; if (!ok || s[k] || app.game.demo) return; s[k] = 1; ui.unhint(); setTimeout(lesson, 1300); }
+const touch = () => document.body.classList.contains('touch'), TIPS = [['ride', () => touch() ? 'Slide your left thumb to ride' : 'Ride with W A S D, or hold the mouse'], ['hop', () => touch() ? 'Tap the right side to hop' : 'Press Space to hop'], ['trick', () => touch() ? 'Hop, then flick your right thumb down for a tabletop' : 'In the air, press 2 for a tabletop'], ['boost', () => touch() ? 'Tap Boost for a burst of speed' : 'Press Shift for a burst of speed'], ['job', () => 'Ride into a ring to start a job, or open the map to find one']];
+function lesson() { const s = app.game.save.seen, t = TIPS.find(t => !s[t[0]]); if (!t || app.mode !== 'play' || app.game.job) return; ui.hint(t[1](), t[0] === 'job' ? 8 : 60); if (t[0] === 'job') { s.job = 1; app.store(); } }
+function learned(k, ok) { const s = app.game.save.seen; if (!ok || s[k] || app.game.demo) return; s[k] = 1; app.store(); ui.unhint(); setTimeout(lesson, 1300); }
 
 let last = performance.now(), idle = 0;
 function tick(dt, show = true) {

@@ -42,7 +42,7 @@ button:disabled{opacity:.55}
 #knob{position:absolute;inset:27px;border-radius:50%;background:#fff8ea}
 #pad{position:absolute;right:calc(var(--r) + 34px);bottom:calc(var(--b) + 24px);width:104px;height:104px;border-radius:50%;background:var(--hot);color:var(--hotInk);display:none;place-items:center;font-size:23px;font-weight:900;opacity:.94}
 #pad span{position:absolute;font-size:14px;font-weight:800;color:#fff8ea;text-shadow:0 1px 3px #000,0 0 8px #000;opacity:0;transition:opacity .12s;white-space:nowrap}#pad .u{bottom:106%}#pad .d{top:103%}#pad .l{right:106%}#pad .r{left:60%;top:-4px;translate:28px 0}
-.air #pad span{opacity:1}.air #pad b{opacity:.35}
+.air #pad span{opacity:1}.air #pad span.no{opacity:.22}.air #pad b{opacity:.35}
 #boost{position:absolute;right:calc(var(--r) + 168px);bottom:calc(var(--b) + 8px);width:76px;height:76px;border-radius:50%!important;padding:0;display:none;font-size:15px;font-weight:800;align-content:center;justify-content:center;gap:4px;grid-template-columns:repeat(3,14px)}#boost b{grid-column:1/-1;text-align:center}
 #boost u{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--hot) var(--f,0%),var(--line) var(--f,0%))}
 .touch #stick,.touch #pad{display:grid}.touch #boost,#boost{display:grid}
@@ -77,3 +77,4 @@ body:not([data-screen=load]) #load{display:none}#turn{display:none;background:#3
 @media(orientation:portrait) and (max-width:600px){#turn{display:grid;z-index:9}}
 @media(min-height:640px){#mini{width:128px;height:128px}#goal b{font-size:22px}#goal span{font-size:17px}#combo b{font-size:42px}#combo span{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#pop.on,#count.on{animation:none;opacity:1}}
+@media(max-height:390px){.box{padding:12px 18px}.box h2{font-size:23px}.set{gap:4px 14px;margin-top:5px}.set+.row{margin-top:7px}}
