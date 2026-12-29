@@ -1,5 +1,5 @@
 // The Android app. It shows the game in ../game full screen, and adds vibration, saving and the back button.
-package com.craigdanj.bmxcity;
+package com.craigdanj.barspinbay;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -172,7 +172,7 @@ public final class GameActivity extends Activity {
                 if (m.has("save")) store.edit().putString("save", m.getString("save")).apply();
                 if (m.has("buzz")) buzz(m.getString("buzz"));
             } catch (JSONException e) {
-                android.util.Log.w("BMXCity", "Unreadable message from the page", e);
+                android.util.Log.w("BarspinBay", "Unreadable message from the page", e);
             }
         }
 

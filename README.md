@@ -4,7 +4,7 @@ A 3D open world BMX game for phones. You ride an island city from a fixed overhe
 
 ## Play it
 
-**iPhone or iPad:** open `ios/BMXCity.xcodeproj` in Xcode, choose a simulator or your device, and press Run. A real device needs your Apple account under Signing & Capabilities. `./run-ios.sh` builds for the simulator from the command line.
+**iPhone or iPad:** open `ios/BarspinBay.xcodeproj` in Xcode, choose a simulator or your device, and press Run. A real device needs your Apple account under Signing & Capabilities. `./run-ios.sh` builds for the simulator from the command line.
 
 **Android 8 or newer:** `./run-android.sh` builds `.build/android/BarspinBay.apk`. With a phone connected by USB and USB debugging on, `./run-android.sh install` also installs and opens it. It needs no Gradle or Android Studio: it uses the tools in `../.android-tools`, or set `ANDROID_TOOLS` to another copy. The app is signed with a test key made on first use (`android/debug.keystore`, not in git); the Play Store needs a release key and an app bundle.
 

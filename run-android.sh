@@ -4,7 +4,7 @@
 #   ./run-android.sh install   build, then install and open it on a phone connected by USB
 set -e
 cd "$(dirname "$0")"
-X=${ANDROID_TOOLS:-$PWD/../.android-tools/x}; BT=$X/bt/android-16; JAR=$X/pf/android-36/android.jar; O=$PWD/.build/android; ID=com.craigdanj.bmxcity
+X=${ANDROID_TOOLS:-$PWD/../.android-tools/x}; BT=$X/bt/android-16; JAR=$X/pf/android-36/android.jar; O=$PWD/.build/android; ID=com.craigdanj.barspinbay
 JAVA_HOME=$(ls -d "$X"/jdk/*/Contents/Home | head -1); HOME=$PWD/.build/home; ANDROID_USER_HOME=$HOME/.android; export JAVA_HOME HOME ANDROID_USER_HOME; PATH=$JAVA_HOME/bin:$PATH
 KEY=android/debug.keystore # stays on this Mac: updates only install over a copy signed with the same key
 rm -rf "$O"; mkdir -p "$O/gen" "$O/classes" "$O/dex" "$O/assets" "$ANDROID_USER_HOME"

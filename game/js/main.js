@@ -9,7 +9,7 @@ import { TRICKS } from './ride.js';
 
 const $ = id => document.getElementById(id), host = window.BMXHost, native = window.webkit?.messageHandlers?.bmx || (host && { postMessage: m => host.post(JSON.stringify(m)) }), post = m => { try { native?.postMessage(m); } catch { } };
 if (!native && location.protocol.startsWith('http')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&display=swap'; document.head.append(l); }
-const KEY = 'bmx-city', load = () => { try { return JSON.parse(window.BMX_SAVE || host?.load() || localStorage.getItem(KEY) || 'null'); } catch { return null; } };
+const KEY = 'barspin-bay', load = () => { try { return JSON.parse(window.BMX_SAVE || host?.load() || localStorage.getItem(KEY) || 'null'); } catch { return null; } };
 // Android tells the page where the camera cut-out is; iPhones do that by themselves
 window.bmxInsets = t => t.split(',').forEach((v, i) => document.documentElement.style.setProperty('--s' + 'ltrb'[i], v + 'px')); if (host) bmxInsets(host.insets());
 const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
