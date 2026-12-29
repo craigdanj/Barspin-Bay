@@ -1,0 +1,45 @@
+// The rider: a jointed figure whose hands and feet follow the bike.
+import * as THREE from '../vendor/three.module.min.js';
+import { Geo, M, T } from './geo.js';
+import { clamp } from './ride.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V();
+export class RiderModel {
+  constructor(mat, { jersey = M.jersey, frame = M.frame, helmet = M.helmet, pants = M.pants } = {}) {
+    const mk = f => { const g = new Geo(); f(g); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
+    const cap = (r, l, m) => mk(g => g.add(new THREE.CapsuleGeometry(r, l, 4, 9), new THREE.Matrix4(), m));
+    this.root = new THREE.Group(); this.pivot = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.pivot); this.pivot.add(this.body); this.pivot.position.y = .7; this.body.position.y = -.7; this.root.scale.setScalar(1.55);
+    const wheel = () => mk(g => { const q = new THREE.Matrix4().makeRotationY(Math.PI / 2); g.add(new THREE.TorusGeometry(.225, .042, 7, 20), q, M.black); g.add(new THREE.TorusGeometry(.18, .014, 4, 18), q, M.rim); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI; g.rod([0, Math.cos(a) * .18, Math.sin(a) * .18], [0, -Math.cos(a) * .18, -Math.sin(a) * .18], .007, M.rim, 3); } g.rod([-.09, 0, 0], [.09, 0, 0], .026, frame); });
+    this.bike = new THREE.Group(); this.body.add(this.bike);
+    this.bike.add(mk(g => { const bb = [0, .29, -.06], st = [0, .55, -.17], h0 = [0, .52, .3], h1 = [0, .64, .27]; g.rod(bb, h0, .034, frame, 8); g.rod(st, h1, .028, frame, 8); g.rod(bb, st, .028, frame, 8); g.rod(h0, h1, .036, frame, 8); for (const s of [-.07, .07]) { g.rod([s * .6, .29, -.08], [s, .25, -.44], .018, frame); g.rod([s * .4, .5, -.17], [s, .25, -.44], .016, frame); g.rod([s, .25, -.44], [s * 3.1, .25, -.44], .026, M.rim); } g.box(0, .6, -.2, .13, .055, .27, M.black, { tw: .1, td: .24 }); }));
+    this.rw = wheel(); this.rw.position.set(0, .25, -.44); this.bike.add(this.rw);
+    this.front = new THREE.Group(); this.front.position.set(0, .6, .285); this.bike.add(this.front);
+    this.front.add(mk(g => { for (const s of [-.075, .075]) { g.rod([s * .7, -.1, .02], [s, -.35, .22], .019, frame); g.rod([s, -.35, .22], [s * 3, -.35, .22], .026, M.rim); g.rod([s * .6, .06, .03], [s * 2.6, .34, -.02], .017, frame); g.rod([s * 2.6, .34, -.02], [s * 4.9, .36, -.07], .017, frame); g.rod([s * 3.7, .35, -.045], [s * 5, .36, -.07], .028, M.ride); } g.rod([-.15, .23, 0], [.15, .23, 0], .014, frame); g.box(0, .03, .04, .07, .07, .1, M.rim); g.box(0, .26, .03, .2, .15, .02, M.trim); g.box(0, .12, .07, .07, .06, .05, M.head, { type: T.glow }); }));
+    this.fw = wheel(); this.fw.position.set(0, -.35, .22); this.front.add(this.fw);
+    this.cr = mk(g => { g.add(new THREE.CylinderGeometry(.08, .08, .02, 14), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(.055, 0, 0), M.rim); for (const s of [-1, 1]) { g.rod([s * .08, 0, 0], [s * .08, s * .17, 0], .018, M.black); g.box(s * .14, s * .17 - .012, 0, .11, .025, .1, M.ride); } }); this.cr.position.set(0, .29, -.06); this.bike.add(this.cr);
+    this.torso = mk(g => { g.add(new THREE.CapsuleGeometry(.155, .25, 5, 12), new THREE.Matrix4().makeScale(1.16, 1, .86), jersey); g.box(0, -.1, -.2, .26, .32, .13, M.black, { tw: .22, td: .1 }); g.box(0, -.02, -.262, .2, .06, .02, M.ride); });
+    this.head = mk(g => { g.ball(0, 0, 0, .125, M.skin); g.add(new THREE.SphereGeometry(.168, 16, 10, 0, 6.2832, 0, 1.75), new THREE.Matrix4().makeScale(.95, 1, 1.12).setPosition(0, .03, -.01), helmet); g.box(0, .075, .17, .2, .022, .13, M.black); for (const x of [-.05, 0, .05]) g.box(x, .15, -.02, .022, .05, .2, M.ride); });
+    this.body.add(this.torso, this.head); this.L = [-1, 1].map(s => { const o = { s, th: cap(.085, .32, pants), sh: cap(.066, .32, pants), ua: cap(.062, .2, jersey), fa: cap(.047, .2, M.skin), ft: mk(g => g.box(0, -.035, .05, .1, .085, .27, M.shoe, { tw: .085, td: .2, tz: -.02 })), hd: mk(g => g.ball(0, 0, 0, .06, M.black)) }; this.body.add(o.th, o.sh, o.ua, o.fa, o.ft, o.hd); return o; });
+    this.sq = 0;
+  }
+  bone(m, a, b) { m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(up, t1.subVectors(b, a).normalize()); }
+  ik(A, B, l1, l2, pole, a, b) { const d = t2.subVectors(B, A), L = clamp(d.length(), .05, (l1 + l2) * .995), n = d.clone().normalize(), k = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), p = t3.copy(pole).addScaledVector(n, -pole.dot(n)).normalize(), J = A.clone().addScaledVector(n, k).addScaledVector(p, h), E = A.clone().addScaledVector(n, L); this.bone(a, A, J); this.bone(b, J, E); return E; }
+  update(r, dt) {
+    const fall = r.down ? Math.min(1, (1.25 - r.down) * 5) * Math.min(1, r.down * 4) : 0, t = r.trick?.k, k = t ? r.tt * r.tt * (3 - 2 * r.tt) : 0, bell = t ? Math.sin(Math.PI * clamp(r.tt, 0, 1)) : 0;
+    this.root.position.set(r.x, r.y - (r.sink ? (1 - r.sink) * 1.6 : 0) - fall * .45, r.z); this.root.rotation.y = r.yaw + fall * .9;
+    this.pivot.rotation.set(r.pitch - (t === 'flip' ? k * 6.2832 : 0), t === 'spin' ? k * 6.2832 : 0, r.roll + fall * 1.35, 'YXZ');
+    this.bike.rotation.set(0, 0, 0); this.bike.position.set(0, 0, 0);
+    if (t === 'table') { this.bike.rotation.z = -bell * 1.25; this.bike.position.set(-bell * .1, bell * .32, bell * .05); }
+    if (t === 'whip') { const a = k * 6.2832; this.bike.rotation.y = a; this.bike.position.set(-.285 * Math.sin(a), bell * .06, .285 * (1 - Math.cos(a))); }
+    if (fall) { this.bike.position.set(fall * .35, 0, -fall * .3); this.bike.rotation.y = fall * .7; }
+    this.front.rotation.set(-.12, clamp(r.steer * .16, -.5, .5) + (t === 'bar' ? k * 6.2832 : 0) + (t === 'table' ? bell * .9 : 0) - (t === 'whip' ? k * 6.2832 : 0), 0); this.rw.rotation.x = this.fw.rotation.x = r.wheel; this.cr.rotation.x = r.grind ? Math.PI / 2 : r.crank;
+    this.sq += ((r.grind ? .13 : r.air ? (r.vy > 1 ? .02 : .1) : r.squash * .22 + Math.min(.08, r.v * .006) + (r.boosting ? .07 : 0)) - this.sq) * Math.min(1, dt * 12); const tuck = this.sq + (t === 'flip' || t === 'spin' ? bell * .14 : 0), pump = r.air || r.grind ? 0 : Math.sin(r.crank * 2) * .012;
+    const lean = -r.roll * .1 + (r.grind ? Math.sin(r.wheel * .15) * .03 : 0), hip = V(lean, 1 - tuck * 1.3 + pump, -.3), ch = V(lean * .4, 1.36 - tuck * 1.5 + pump, .06), mid = hip.clone().lerp(ch, .56);
+    this.torso.position.copy(mid); this.torso.quaternion.setFromUnitVectors(up, t1.subVectors(ch, hip).normalize()); this.head.position.set(ch.x, ch.y + .235, ch.z + .11); this.head.rotation.set(.12, clamp(r.steer * .12, -.4, .4), 0);
+    this.body.updateMatrixWorld(true); const inv = this.body.matrixWorld.clone().invert();
+    for (const o of this.L) {
+      const s = o.s, foot = t === 'whip' && r.tt < .88 ? V(s * .16, .42 + bell * .12, -.02) : V(s * .15, s * .17, 0).applyMatrix4(this.cr.matrixWorld).applyMatrix4(inv); foot.y += .07; const E = this.ik(V(hip.x + s * .09, hip.y - .04, hip.z), foot, .43, .43, V(s * .45, .25, 1), o.th, o.sh); o.ft.position.copy(E); o.ft.rotation.set(.1, s * .12, 0);
+      const hand = t === 'bar' && r.tt < .86 ? V(ch.x + s * (.4 + bell * .12), ch.y - .16, ch.z + .22) : V(s * .33, .365, -.065).applyMatrix4(this.front.matrixWorld).applyMatrix4(inv), H = this.ik(V(ch.x + s * .19, ch.y - .01, ch.z), hand, .29, .29, V(s * .9, .25, -.35), o.ua, o.fa); o.hd.position.copy(H);
+    }
+  }
+}

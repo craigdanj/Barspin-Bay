@@ -1,0 +1,94 @@
+// Riding physics on the height field, plus the autopilot that other riders use.
+import { heightAt, inWater, findRail } from './surface.js';
+
+export const G = 12.5, HOP = 4.9, TOP = 12.5, BOOST = 17;
+export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Seconds each trick needs. Land before it is nearly done and you crash.
+export const TRICKS = [
+  { name: 'Barspin', k: 'bar', t: .48, pts: 100 }, { name: 'Tabletop', k: 'table', t: .58, pts: 120 }, { name: 'Tailwhip', k: 'whip', t: .64, pts: 200 },
+  { name: '360', k: 'spin', t: .72, pts: 220 }, { name: 'Backflip', k: 'flip', t: .86, pts: 300 }];
+export const DONE = .8;
+
+export class Ride {
+  constructor(route, i = 0) { this.route = route; this.ev = []; this.boost = .5; this.place(i); this.wheel = this.crank = 0; }
+  place(i) {
+    const n = this.route.length; i = this.route.closed ? (i % n + n) % n : clamp(i, 0, n - 3); const p = this.route[i], q = this.route[(i + 2) % n];
+    this.i = i; this.put(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z), 5);
+  }
+  put(x, z, yaw, v = 0) { Object.assign(this, { x, z, y: heightAt(x, z), yaw, v, vy: 0, air: false, airT: 0, trick: null, tt: 0, sink: 0, down: 0, steer: 0, pitch: 0, roll: 0, squash: 0, grind: null, noRail: 0, done: [], ps: 0, st: 0, from: [x, z], safe: { x, z, yaw } }); }
+  // Autopilot: aim a little ahead on the route, at the speed marked there.
+  auto(k = 1) {
+    let best = 1e9, b = this.i; const r = this.route, n = r.length, I = j => r.closed ? j % n : Math.min(n - 1, j);
+    for (let s = 0; s < 26; s++) { const j = I(this.i + s), d = (r[j].x - this.x) ** 2 + (r[j].z - this.z) ** 2; if (d < best) { best = d; b = j; } }
+    this.i = b; const t = r[I(b + Math.round(3 + this.v * .32))]; return { yaw: Math.atan2(t.x - this.x, t.z - this.z), v: r[I(b + 2)].v * k, off: Math.sqrt(best), auto: true };
+  }
+  snap() { let m = 1e9; this.route.forEach((p, i) => { const d = Math.hypot(p.x - this.x, p.z - this.z); if (d < m) { m = d; this.i = i; } }); if (m > 5 || this.down || this.sink) this.place(this.i); }
+  // Where and when we land if nothing changes.
+  predict() { let { x, y, z, vy } = this, t = 0; const dx = Math.sin(this.yaw) * this.v, dz = Math.cos(this.yaw) * this.v; for (; t < 4; t += .03) { vy -= G * .03; y += vy * .03; x += dx * .03; z += dz * .03; const h = heightAt(x, z); if (y <= h && vy < 0) return { t, x, y: h, z }; } return { t, x, y, z }; }
+  doTrick(k) { if (this.air && !this.trick && !this.down) { this.trick = TRICKS[k]; this.tt = 0; return true; } }
+  hop() {
+    if (this.sink || this.down || this.air) return false;
+    if (this.grind) this.offRail(HOP); else { this.vy = Math.max(HOP, this.vy + 2.2); this.takeoff(); }
+    this.ev.push({ t: 'hop' }); return true;
+  }
+  takeoff() { this.air = true; this.airT = 0; this.from = [this.x, this.z]; this.done = []; }
+  offRail(vy) { this.ev.push({ t: 'grindEnd', d: this.grind.d }); this.grind = null; this.noRail = .3; this.vy = vy; this.takeoff(); }
+  crash(why) { if (this.down) return; this.down = 1.25; this.trick = null; this.grind = null; this.done = []; this.ev.push({ t: 'crash', why }); }
+  step(dt, inp) {
+    if (this.sink) { this.sink -= dt; this.v *= 1 - 6 * dt; if (this.sink <= 0) { if (this.demo) this.place(this.i - 45); else this.put(this.safe.x, this.safe.z, this.safe.yaw + Math.PI); } return; }
+    if (this.down) { this.down -= dt; inp = { yaw: null, v: 0, brake: true }; if (this.down <= 0) { this.down = 0; if (this.demo) this.snap(); } }
+    if (this.demo) { this.idle = this.v < 1.2 && !this.air ? (this.idle || 0) + dt : 0; if (this.idle > 1.5) { this.idle = 0; this.place(this.i - 25); } }
+    this.noRail = Math.max(0, this.noRail - dt); this.squash *= 1 - 5 * dt; this.wheel += this.v * dt / .25;
+    if (this.grind) return this.stepRail(dt, inp);
+
+    const want = inp.yaw, boosting = this.boosting = !!inp.boost && this.boost > 0 && want !== null, top = boosting ? BOOST : inp.v ?? 0; if (boosting) this.boost = Math.max(0, this.boost - .34 * dt);
+    if (!this.air) {
+      if (want !== null) {
+        const d = wrap(want - this.yaw), r = 4.4 - Math.min(this.v, 14) * .13, s = clamp(d * 7, -r, r); this.yaw += s * dt; this.steer += (s - this.steer) * Math.min(1, dt * 12);
+        if (Math.abs(d) > 1.2) this.v *= 1 - (Math.abs(d) > 2.2 && !inp.auto ? 4 : 1.6) * dt;
+      } else this.steer *= 1 - 8 * dt;
+      if (want !== null && top > this.v) this.v = Math.min(top, this.v + (boosting ? 13 : 8.5) * (1 - this.v / 22) * dt); else this.v = Math.max(want === null ? 0 : top, this.v - (want === null ? 3.2 : inp.auto ? 8 : 2.2) * dt);
+      if (inp.brake) this.v = Math.max(0, this.v - 9 * dt);
+    } else { this.steer *= 1 - 3 * dt; if (want !== null && !inp.auto) this.yaw += clamp(wrap(want - this.yaw) * 2, -.8, .8) * dt; }
+
+    const dx = Math.sin(this.yaw) * this.v * dt, dz = Math.cos(this.yaw) * this.v * dt, lim = this.y + .32 + Math.hypot(dx, dz) * 1.7; let nx = this.x + dx, nz = this.z + dz, h = heightAt(nx, nz);
+    if (h > lim) { // a wall: slide along it if we can
+      if (heightAt(nx, this.z) <= lim) nz = this.z; else if (heightAt(this.x, nz) <= lim) nx = this.x; else { nx = this.x; nz = this.z; }
+      const hit = this.v * (1 - Math.hypot(nx - this.x, nz - this.z) / (Math.hypot(dx, dz) || 1)); this.v = Math.max(0, this.v - hit * .5); h = heightAt(nx, nz);
+      if (hit > 8.5 && !inp.auto) { this.v *= .3; this.crash('wall'); } else if (hit > 3) this.ev.push({ t: 'bump' });
+    }
+    const run = Math.hypot(nx - this.x, nz - this.z);
+    if (this.air) {
+      this.vy -= G * dt; this.y += this.vy * dt; this.airT += dt;
+      if (this.trick) { this.tt += dt / this.trick.t; if (this.tt >= 1) { this.done.push(this.trick); this.trick = null; } }
+      if (!this.noRail && this.vy < 1.4 && !this.down && !inp.auto) { const f = findRail(nx, this.y, nz, this.yaw); if (f && (!this.trick || this.tt > DONE)) { this.x = nx; this.z = nz; this.grab(f); return; } }
+      if (this.y <= h) {
+        this.y = h; this.air = false; this.squash = Math.min(1, -this.vy / 8); this.vy = 0; const wet = h < -.3 && inWater(nx, nz);
+        if (this.trick && this.tt > DONE) { this.done.push(this.trick); this.trick = null; }
+        if (this.trick && !wet) { this.x = nx; this.z = nz; this.v *= .6; this.crash('trick'); }
+        else if (this.airT > .3 && !wet && !this.down) this.ev.push({ t: 'land', tricks: this.done, air: this.airT, d: Math.hypot(nx - this.from[0], nz - this.from[1]), from: this.from, to: [nx, nz] });
+        this.trick = null; this.done = [];
+      }
+    } else {
+      // A sudden step is a kerb, not a ramp, so it gives no lift.
+      const rise = h - this.y, slope = run > 1e-4 ? rise / run : 0, vy = slope - this.ps < .45 && slope < 1.7 ? Math.min(7.6, rise / dt) : 0, yb = this.y + this.vy * dt - .5 * G * dt * dt; this.ps = slope;
+      if (yb > h + .012 && this.v > 1.5) { this.y = Math.max(yb, h); this.vy -= G * dt; const lift = this.vy > 2.4 || this.y - h > 1; this.x = nx; this.z = nz; this.takeoff(); if (lift) this.ev.push({ t: 'jump' }); }
+      else { this.y = h; this.vy = vy; if (Math.abs(slope) < 1.2) this.v = clamp(this.v - G * slope * .45 * dt, 0, 21); }
+    }
+    this.x = nx; this.z = nz; this.crank += (this.air ? 0 : want !== null && top >= this.v - .5 ? this.v * .55 : 0) * dt * 2;
+    if (!this.air && h < -.3 && inWater(nx, nz)) { this.sink = 1; this.trick = null; this.ev.push({ t: 'splash' }); return; }
+    if (!this.air && !this.down && (this.st += dt) > .5 && !inWater(nx, nz, 1.6)) { this.st = 0; this.safe = { x: nx, z: nz, yaw: this.yaw }; }
+    const s = Math.sin(this.yaw) * .5, c = Math.cos(this.yaw) * .5; let tp;
+    if (this.air) tp = -Math.atan2(this.vy, Math.max(this.v, 3)) * .75; else { const f = heightAt(nx + s, nz + c), b = heightAt(nx - s, nz - c); tp = Math.abs(f - b) < 1.5 ? -Math.atan2(f - b, 1) : 0; }
+    this.pitch += (tp - this.pitch) * Math.min(1, dt * (this.air ? 6 : 16)); this.roll += ((this.air ? 0 : clamp(-this.steer * this.v * .034, -.55, .55)) - this.roll) * Math.min(1, dt * 9);
+  }
+  grab({ r, s, dir }) {
+    if (this.trick) { this.done.push(this.trick); this.trick = null; }
+    this.air = false; this.vy = 0; this.v = Math.max(5, this.v); this.yaw = Math.atan2(r.dx * dir, r.dz * dir); this.grind = { r, s, dir, d: 0 }; this.steer = 0; this.squash = .5; this.ev.push({ t: 'grind', tricks: this.done }); this.done = [];
+  }
+  stepRail(dt) {
+    const g = this.grind, r = g.r; g.s += g.dir * this.v * dt; g.d += this.v * dt; this.v = Math.max(4.5, this.v - .7 * dt - r.dy * g.dir * G * .4 * dt); const s = clamp(g.s, 0, r.l);
+    this.x = r.a[0] + r.dx * s; this.z = r.a[2] + r.dz * s; this.y = r.a[1] + r.dy * s + .04; this.pitch += (-Math.atan(r.dy * g.dir) - this.pitch) * Math.min(1, dt * 12); this.roll *= 1 - 8 * dt;
+    if (g.s <= 0 || g.s >= r.l) this.offRail(1.1);
+  }
+}
