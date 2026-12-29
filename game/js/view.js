@@ -9,12 +9,13 @@ import { RiderModel } from './rider.js';
 import { JOBS, TOKENS, KITS } from './content.js';
 
 const PITCH = 50 * Math.PI / 180, BACK = new THREE.Vector3(Math.cos(PITCH) / Math.SQRT2, Math.sin(PITCH), Math.cos(PITCH) / Math.SQRT2);
-const HF = { type: THREE.HalfFloatType, depthBuffer: false };
 export const QUALITY = { high: { dpr: 2, refl: 2, taps: 10, shadow: 2048, aa: 4 }, medium: { dpr: 1.6, refl: 2, taps: 7, shadow: 1536, aa: 4 }, low: { dpr: 1.15, refl: 4, taps: 4, shadow: 1024, aa: 2 } };
 
 export class View {
   constructor(canvas, stage, city) {
     this.stage = stage; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
+    // Some Android phones cannot draw to half-float pictures, or not with smoothed edges: use what this one has
+    const gl = r.getContext(), half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType; this.maxAA = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, half ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) || []));
     this.scene = new THREE.Scene(); this.mCity = material(1); this.mAct = material(0); this.water = new THREE.Group(); this.scene.add(this.water); this.puffs = []; this.trail = []; this.clock = 0; this.zoom = 38; this.dist = 38; this.over = 0; this.fade = 1; this.boostK = 0; this.look = new THREE.Vector3(); this.focus = new THREE.Vector3(); this.W = this.H = 0;
     for (const g of city.ground.chunks(48)) this.put(g, this.mCity, false); for (const g of city.solid.chunks(48)) this.put(g, this.mCity, true); for (const g of city.water.chunks(96)) this.put(g, this.mCity, false, this.water);
     this.plant(city.trees); this.maps(city); this.actors(); this.passes();
@@ -67,7 +68,7 @@ export class View {
   }
   size() {
     const w = Math.max(2, Math.round(this.stage.clientWidth * this.dpr)), h = Math.max(2, Math.round(this.stage.clientHeight * this.dpr)); if (w === this.W && h === this.H) return; this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); for (const t of this.rts || []) t.dispose();
-    const RT = (a, b, o) => new THREE.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), o); this.rt = RT(w, h, { type: THREE.HalfFloatType, samples: this.q.aa }); this.rf = RT(w / this.q.refl, h / this.q.refl, { type: THREE.HalfFloatType }); this.b = [RT(w / 4, h / 4, HF), RT(w / 4, h / 4, HF), RT(w / 16, h / 16, HF), RT(w / 16, h / 16, HF)]; this.rts = [this.rt, this.rf, ...this.b];
+    const type = this.type, HF = { type, depthBuffer: false }, RT = (a, b, o) => new THREE.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), o); this.rt = RT(w, h, { type, samples: Math.min(this.q.aa, this.maxAA) }); this.rf = RT(w / this.q.refl, h / this.q.refl, { type }); this.b = [RT(w / 4, h / 4, HF), RT(w / 4, h / 4, HF), RT(w / 16, h / 16, HF), RT(w / 16, h / 16, HF)]; this.rts = [this.rt, this.rf, ...this.b];
   }
   draw(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.qs, this.qc); }
   aim() { // The angle never changes. The camera only follows the rider, or pulls back to show the whole city.
