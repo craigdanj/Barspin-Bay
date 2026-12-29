@@ -14,7 +14,7 @@ const KEY = 'bmx-city', load = () => { try { return JSON.parse(window.BMX_SAVE |
 window.bmxInsets = t => t.split(',').forEach((v, i) => document.documentElement.style.setProperty('--s' + 'ltrb'[i], v + 'px')); if (host) bmxInsets(host.insets());
 const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
 
-const city = buildCity(), sound = new Sound(); await paint(); let view; try { view = new View($('view'), $('stage'), city); } catch (e) { $('load').textContent = 'BMX City needs 3D graphics, which are turned off or missing here.'; throw e; }
+const city = buildCity(), sound = new Sound(); await paint(); let view; try { view = new View($('view'), $('stage'), city); } catch (e) { $('load').textContent = 'Bike Stunt City needs 3D graphics, which are turned off or missing here.'; throw e; }
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 const BUZZ = { hop: 'light', land: 'medium', grind: 'medium', crash: 'heavy', splash: 'heavy', bump: 'medium', token: 'light', gap: 'success', result: 'success', boost: 'medium' };
 const app = {

@@ -48,7 +48,7 @@ public final class GameActivity extends Activity {
         super.onCreate(state);
         store = getSharedPreferences("game", MODE_PRIVATE);
         if (webViewTooOld()) {
-            new AlertDialog.Builder(this).setTitle("One update needed").setMessage("BMX City needs a newer Android System WebView. Update it in the Play Store, then open the game again.")
+            new AlertDialog.Builder(this).setTitle("One update needed").setMessage("Bike Stunt City needs a newer Android System WebView. Update it in the Play Store, then open the game again.")
                     .setPositiveButton("Close", (d, w) -> finish()).setOnCancelListener(d -> finish()).show();
             return;
         }

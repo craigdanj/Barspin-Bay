@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the Android app without Gradle, using the tools in ../.android-tools. Everything it makes stays in .build here.
-#   ./run-android.sh           build .build/android/BMXCity.apk
+#   ./run-android.sh           build .build/android/BikeStuntCity.apk
 #   ./run-android.sh install   build, then install and open it on a phone connected by USB
 set -e
 cd "$(dirname "$0")"
@@ -15,7 +15,7 @@ javac -nowarn -Xlint:-options -source 11 -target 11 -encoding utf-8 -classpath "
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$O/dex" $(find "$O/classes" -name '*.class')
 (cd "$O/dex" && zip -q -X "$O/base.apk" classes.dex)
 "$BT/zipalign" -f -P 16 4 "$O/base.apk" "$O/aligned.apk"
-[ -f $KEY ] || keytool -genkeypair -keystore $KEY -storepass android -keypass android -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=BMX City debug" 2>/dev/null
-"$BT/apksigner" sign --ks $KEY --ks-pass pass:android --key-pass pass:android --out "$O/BMXCity.apk" "$O/aligned.apk"
-rm -f "$O/base.apk" "$O/aligned.apk"; ls -lh "$O/BMXCity.apk" | awk '{print "Built " $9 " (" $5 ")"}'
-if [ "$1" = install ]; then "$X/pt/platform-tools/adb" install -r "$O/BMXCity.apk" && "$X/pt/platform-tools/adb" shell am start -n $ID/.GameActivity; fi
+[ -f $KEY ] || keytool -genkeypair -keystore $KEY -storepass android -keypass android -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Bike Stunt City debug" 2>/dev/null
+"$BT/apksigner" sign --ks $KEY --ks-pass pass:android --key-pass pass:android --out "$O/BikeStuntCity.apk" "$O/aligned.apk"
+rm -f "$O/base.apk" "$O/aligned.apk"; ls -lh "$O/BikeStuntCity.apk" | awk '{print "Built " $9 " (" $5 ")"}'
+if [ "$1" = install ]; then "$X/pt/platform-tools/adb" install -r "$O/BikeStuntCity.apk" && "$X/pt/platform-tools/adb" shell am start -n $ID/.GameActivity; fi
