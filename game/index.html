@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BMX City</title>
+<meta name="claude:search" content="A 3D open world BMX game set in an island city, seen from a fixed overhead angle. The player rides between districts, jumps gaps over lakes and rooftops, grinds rails, does flick tricks, races, makes deliveries and finds tokens while golden evening turns to rainy night. Made for phones held sideways, and also plays with a keyboard, mouse or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="load" data-time="day">
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D city with a BMX rider seen from above"></canvas>
+
+  <div id="hud">
+    <div id="where"><canvas id="mini" width="240" height="240"></canvas><div id="goal" hidden><i id="arrow"></i><p><b id="gName"></b><span id="gText"></span></p></div></div>
+    <div id="top"><div id="cred"><b>0</b> cred</div><button class="ico" id="bMap" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13.5M15 6.5V20"/></svg></button><button class="ico" id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+    <div id="combo"><b></b><span></span></div>
+    <div id="pop"></div>
+    <div id="count"></div>
+    <div id="hint"></div>
+    <div id="offer" hidden><p><b></b><span></span></p><button id="bGo" class="main">Start</button></div>
+    <div id="stick"><i id="knob"></i></div>
+    <div id="pad"><b>Hop</b><span class="u">Backflip</span><span class="d">Tabletop</span><span class="l">360</span><span class="r">Tailwhip</span></div>
+    <button id="boost" aria-label="Boost"><u></u><u></u><u></u><b>Boost</b></button>
+  </div>
+
+  <section id="title"><h1>BMX<br>City</h1><p id="tStat"></p><nav><button class="main" id="bPlay">Ride</button><button id="bGarage">Garage</button><button id="bSet">Settings</button></nav></section>
+
+  <section id="map"><div id="pins"></div><div id="card"></div><button class="main" id="bBack">Back to the ride</button></section>
+
+  <section id="sheet"><div class="box"></div></section>
+
+  <p id="turn">Turn your phone sideways to ride</p>
+  <p id="load">Building the city…</p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+// Everything drawn over the city: riding display, map, menus and results.
+import * as THREE from '../vendor/three.module.min.js';
+import { M } from './geo.js';
+import { R, HALF, hasV, hasH, LAKE, lakeR, LONG, longR, BASIN } from './surface.js';
+import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
+import { DAY, NIGHT } from './sky.js';
+import { QUALITY } from './view.js';
+
+const $ = id => document.getElementById(id), el = (t, txt, c) => { const e = document.createElement(t); if (txt !== undefined) e.textContent = txt; if (c) e.className = c; return e; };
+const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${(Math.max(0, s) % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], num = n => Math.round(n).toLocaleString('en');
+const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' }, MARK = { race: '⚑', run: '■', jam: '★' };
+
+export class UI {
+  constructor(app, city) {
+    this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
+    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bBack', () => app.resume()); on('bGo', () => app.go());
+    const pins = $('pins'); this.pins = JOBS.map(j => { const b = el('button'); b.append(el('i', MARK[j.kind])); b.setAttribute('aria-label', j.name); b.onclick = () => { this.pick = j; app.sound.play('tap'); this.card(); }; pins.append(b); return b; }); this.names = SPOTS.map(s => { const e = el('em', s.name); pins.append(e); return e; }); this.me = el('div', undefined, 'me'); pins.append(this.me);
+  }
+  screen(s) { document.body.dataset.screen = s; }
+  time(night) { const t = night ? 'night' : 'day'; if (document.body.dataset.time !== t) document.body.dataset.time = t; }
+
+  /* ---------- riding ---------- */
+  paint(k) { // the round map, drawn once for day and once for night
+    if (this.maps[k]) return this.maps[k]; const c = document.createElement('canvas'), n = 960, S = n / 480, X = v => (v + 240) * S, g = c.getContext('2d'), P = (k === 'night' ? NIGHT : DAY).pal, col = m => '#' + new THREE.Color(...P[M[m]].slice(0, 3)).getHexString(), box = (x0, z0, x1, z1, m) => { g.fillStyle = col(m); g.fillRect(X(x0), X(z0), (x1 - x0) * S, (z1 - z0) * S); }; c.width = c.height = n;
+    box(-240, -240, 240, 240, 'water'); box(-236, -236, 236, 236, 'walk'); for (const [a, b, d, e] of [[0, 4, 1, 5], [4, 4, 5, 5], [2, 3, 3, 3], [2, 4, 3, 4], [0, 2, 0, 2], [4, 3, 4, 3], [5, 3, 5, 3], [2, 5, 2, 5]]) box(R[a] + 6, R[b] + 6, R[d + 1] - 6, R[e + 1] - 6, 'grass');
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) { if (hasV(i, j)) box(R[i] - HALF, R[j] - HALF, R[i] + HALF, R[j + 1] + HALF, 'road'); if (hasH(i, j)) box(R[j] - HALF, R[i] - HALF, R[j + 1] + HALF, R[i] + HALF, 'road'); }
+    for (const [L, f] of [[LAKE, lakeR], [LONG, longR]]) { g.fillStyle = col('water'); g.beginPath(); for (let i = 0; i < 90; i++) { const t = i / 90 * 6.283, r = f(t); g.lineTo(X(L.x + Math.cos(t) * r), X(L.z + Math.sin(t) * r)); } g.fill(); } box(BASIN.x0, BASIN.z0, BASIN.x1, BASIN.z1, 'water');
+    for (const [x, z, w, d, h] of this.foot) if (h > 3) box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 'roofDark'); for (const [x, z, w, d, h] of this.foot) if (h < 2.7 && h > .9) box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 'ride'); return this.maps[k] = c;
+  }
+  hud(game, dt) {
+    const h = game.hero, g = this.mc, night = game.night, S = 1.25, t = game.target(), rc = night ? '#3dffb0' : '#ff4a3a'; g.save(); g.clearRect(0, 0, 240, 240); g.translate(120, 120); g.rotate(Math.PI / 4); g.scale(S, S); g.drawImage(this.paint(night ? 'night' : 'day'), -(h.x + 240) * 2, -(h.z + 240) * 2); g.restore();
+    const dot = (x, z, r, c, keep) => { let a = (x - h.x - z + h.z) * Math.SQRT1_2 * S * 2, b = (x - h.x + z - h.z) * Math.SQRT1_2 * S * 2; const l = Math.hypot(a, b); if (l > 104) { if (!keep) return; a *= 104 / l; b *= 104 / l; } g.beginPath(); g.arc(120 + a, 120 + b, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 4; g.strokeStyle = '#15171c'; g.stroke(); };
+    if (!game.job) JOBS.forEach(j => { if (game.canStart(j)) dot(j.x, j.z, 8, (game.save.jobs[j.id] || 0) >= 1 ? '#fff8ea' : rc); }); for (const r of game.rivals) dot(r.x, r.z, 7, '#f0b13a'); if (t) dot(t.x, t.z, 12, rc, true);
+    g.save(); g.translate(120, 120); g.rotate(Math.atan2(Math.sin(h.yaw) - Math.cos(h.yaw), -(Math.sin(h.yaw) + Math.cos(h.yaw)))); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 14); g.lineTo(0, 7); g.lineTo(-12, 14); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#15171c'; g.lineWidth = 7; g.stroke(); g.fill(); g.restore();
+    const j = game.job; $('goal').hidden = !t; if (t) { const dx = t.x - h.x, dz = t.z - h.z; $('arrow').style.rotate = Math.atan2(dx - dz, -(dx + dz)) + 'rad'; const d = Math.round(Math.hypot(dx, dz)); let a = t.name, b = d + ' m'; if (j) { const run = game.phase === 'on' ? game.t : 0; if (j.kind === 'race') { a = game.phase === 'on' ? nth(Math.min(4, game.rank)) : j.name; b = `${clock(run)}${game.laps > 1 ? `   lap ${game.lap + 1} of ${game.laps}` : ''}`; } else if (j.kind === 'run') { a = clock(j.time - run); b = `${d} m to go`; } else { a = `${num((game.jam || 0))} of ${num(j.goal)}`; b = game.inZone() ? `${clock(j.time - run)} left` : 'Get back to the spot'; } } this.text('gName', a); this.text('gText', b); }
+    this.text2($('cred').firstElementChild, num(game.save.cred)); [...$('boost').querySelectorAll('u')].forEach((u, i) => { const f = Math.round(Math.min(1, Math.max(0, h.boost - i)) * 100) + '%'; if (u.dataset.f !== f) { u.dataset.f = f; u.style.setProperty('--f', f); } }); $('hud').classList.toggle('air', h.air && h.airT > .05); if (this.hintT > 0 && (this.hintT -= dt) <= 0) $('hint').classList.remove('on');
+  }
+  text(id, s) { this.text2($(id), s); }
+  text2(e, s) { if (e.textContent !== s) e.textContent = s; }
+  pop(a, b) { const p = $('pop'); p.textContent = a; if (b) p.append(el('small', b)); p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); document.body.classList.add('popping'); clearTimeout(this.popT); this.popT = setTimeout(() => document.body.classList.remove('popping'), 1900); }
+  hint(s, sec = 6) { $('hint').textContent = s; $('hint').classList.add('on'); this.hintT = sec; }
+  unhint() { this.hintT = .01; }
+  count(n) { const c = $('count'); c.textContent = n > 0 ? n : 'Go'; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+  combo(c) { const e = $('combo'); if (!c) { e.classList.remove('on'); return; } e.classList.add('on'); e.firstChild.textContent = `${num(c.pts)} × ${Math.max(1, c.mult)}`; const l = c.names.slice(-4); e.lastChild.textContent = (c.names.length > 4 ? '… + ' : '') + l.join(' + '); }
+  shut(j, g) { return g.won < (j.need || 0) ? `Win ${j.need} jobs first. You have ${g.won}.` : j.when === 'night' ? 'Opens after dark.' : 'Opens in daylight.'; }
+  offer(j, g) { const o = $('offer'); o.hidden = !j; if (!j) return; const ok = g.canStart(j), [b, s] = [o.querySelector('b'), o.querySelector('span')]; b.textContent = j.name; s.textContent = ok ? j.text : this.shut(j, g); const go = $('bGo'); go.textContent = ok ? 'Start' : j.when === 'night' ? 'Wait for dark' : 'Wait for day'; go.hidden = !ok && g.won < (j.need || 0); }
+
+  /* ---------- map ---------- */
+  mapFrame(game, view) {
+    const put = (e, x, y, z) => { const p = view.project(x, y, z); e.style.left = p[0] + 'px'; e.style.top = p[1] + 'px'; }; this.pins.forEach((b, i) => { const j = JOBS[i]; put(b, j.x, 3, j.z); b.className = `${game.canStart(j) ? '' : 'shut'} ${(game.save.jobs[j.id] || 0) >= 1 ? 'won' : ''} ${this.pick === j ? 'pick' : ''}`; }); // Push overlapping markers apart so each can be tapped
+    const P = this.pins.map(b => [parseFloat(b.style.left), parseFloat(b.style.top)]); for (let n = 0; n < 6; n++) for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) { const dx = P[a][0] - P[b][0] || .1, dy = P[a][1] - P[b][1], l = Math.hypot(dx, dy); if (l < 38) { const k = (38 - l) / l / 2; P[a][0] += dx * k; P[a][1] += dy * k; P[b][0] -= dx * k; P[b][1] -= dy * k; } } this.pins.forEach((b, i) => { b.style.left = P[i][0] + 'px'; b.style.top = P[i][1] + 'px'; }); const wide = innerWidth > 1000; this.names.forEach((e, i) => { e.hidden = !wide || !game.save.spots.includes(i); if (!e.hidden) put(e, SPOTS[i].x, 0, SPOTS[i].z + 9); });
+    const h = game.hero; put(this.me, h.x, 2, h.z); this.me.style.rotate = Math.atan2(Math.sin(h.yaw) - Math.cos(h.yaw), -(Math.sin(h.yaw) + Math.cos(h.yaw)) * .77) + 'rad'; $('pins').style.opacity = view.over > .97 ? 1 : 0;
+  }
+  stats(g) { const d = el('dl'), S = g.save; for (const [a, b] of [['Jobs won', `${JOBS.filter(j => (S.jobs[j.id] || 0) >= .5).length} of ${JOBS.length}`], ['Gaps landed', `${S.gaps.length} of ${GAPS.length}`], ['Tokens', `${S.tokens.length} of ${TOKENS.length}`], ['Places found', `${S.spots.length} of ${SPOTS.length}`]]) d.append(el('dt', a), el('dd', b)); return d; }
+  card() {
+    const c = $('card'), g = this.app.game, j = this.pick; c.replaceChildren(); if (!j) { c.append(el('h2', 'Your city'), this.stats(g)); const left = GAPS.findIndex((_, i) => !g.save.gaps.includes(i)); if (left >= 0) { const p = el('p', `Next gap to find: ${GAPS[left].name}`); p.style.marginTop = '10px'; c.append(p); } c.append(el('p', 'Tap a marker to see the job.')); return; }
+    const won = g.save.jobs[j.id] || 0, best = g.save.best[j.id]; c.append(el('h2', j.name), el('p', `${KIND[j.kind]}. ${j.text}`), el('p', g.canStart(j) ? won >= 1 ? 'Finished. Ride it again for a better result.' : `Pays up to ${Math.round(j.pay * (1 - won))} cred.` : this.shut(j, g))); if (best !== undefined) c.append(el('p', `Best: ${j.kind === 'jam' ? num(best) + ' points' : clock(best)}`));
+    const b = el('button', 'Guide me there', 'main'); b.onclick = () => { g.way = { x: j.x, z: j.z, name: j.name }; this.app.resume(); }; c.append(b);
+  }
+
+  /* ---------- sheets ---------- */
+  sheet(title, text, ...kids) { const b = document.querySelector('#sheet .box'); b.replaceChildren(el('h2', title)); if (text) b.append(el('p', text)); b.append(...kids); b.scrollTop = 0; this.screen('sheet'); }
+  row(...l) { const r = el('div', undefined, 'row'); for (const [t, f, main] of l) { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { this.app.sound.play('tap'); f(); }; r.append(b); } return r; }
+  pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()]]), ['Garage', () => this.garage()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
+  back() { const a = this.app; a.game.demo ? a.title() : this.pause(); }
+  garage() {
+    const g = this.app.game, k = el('div', undefined, 'kits'); KITS.forEach((q, i) => { const b = el('button'), s = el('i'); for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } const open = g.save.cred >= q.need; b.append(s, q.name); if (!open) b.append(el('small', `${num(q.need)} cred`)); b.disabled = !open; b.setAttribute('aria-pressed', g.save.kit === i); b.onclick = () => { g.save.kit = i; this.app.store(); this.app.sound.play('token'); this.garage(); }; k.append(b); });
+    this.sheet('Garage', `You have ${num(g.save.cred)} cred. New bikes open as you earn it.`, k, this.row(['Done', () => this.back(), 1]));
+  }
+  settings() {
+    const S = this.app.game.save.set, box = el('div', undefined, 'set'), line = (n, k, opts) => { const d = el('div'); for (const [t, v] of opts) { const b = el('button', t); b.setAttribute('aria-pressed', S[k] === v); b.onclick = () => { S[k] = v; this.app.apply(); this.app.store(); this.app.sound.play('tap'); this.settings(); }; d.append(b); } box.append(el('span', n), d); };
+    line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['After rain', 'night']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);
+    this.sheet('Settings', null, box, this.row(['Done', () => this.back(), 1]));
+  }
+  result(r) {
+    const j = r.job, a = this.app, lines = []; let t; if (j.kind === 'race') { t = r.time === undefined ? 'Out of time' : `${nth(r.place)} place`; if (r.time !== undefined) lines.push(`Your time: ${clock(r.time)}.`); } else if (j.kind === 'run') { t = r.win ? 'Delivered' : 'Too late'; if (r.win) lines.push(`${clock(r.time)}, with ${(j.time - r.time).toFixed(1)} seconds to spare.`); } else { t = r.win ? 'Jam won' : 'Not quite'; lines.push(`${num(r.score || 0)} points. The goal is ${num(j.goal)}.`); } if (r.record) lines.push('That beats your best.'); if (r.pay) lines.push(`You earned ${r.pay} cred.`);
+    this.sheet(t, `${j.name}. ${lines.join(' ')}`, this.row(['Keep riding', () => a.resume(), 1], ['Try again', () => { if (!a.game.canStart(j)) { a.resume(); return; } const h = a.game.hero; h.put(j.x, j.z, h.yaw, 0); a.resume(); a.game.begin(j); }]));
+  }
+  titleStat(g) { $('tStat').textContent = g.save.cred ? `${num(g.save.cred)} cred, ${g.won} ${g.won === 1 ? 'job' : 'jobs'} won, ${g.save.gaps.length} ${g.save.gaps.length === 1 ? 'gap' : 'gaps'} landed` : 'An island city, one bike, no wrong way round'; }
+}
