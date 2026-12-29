@@ -10,7 +10,8 @@ export const TRICKS = [
 export const DONE = .8;
 
 export class Ride {
-  constructor(route, i = 0) { this.route = route; this.ev = []; this.boost = .5; this.place(i); this.wheel = this.crank = 0; }
+  constructor(route, i = 0) { this.route = route; this.ev = []; this.boost = 1; this.boostT = 0; // boost: 0 to 3 charges
+    this.place(i); this.wheel = this.crank = 0; }
   place(i) {
     const n = this.route.length; i = this.route.closed ? (i % n + n) % n : clamp(i, 0, n - 3); const p = this.route[i], q = this.route[(i + 2) % n];
     this.i = i; this.put(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z), 5);
@@ -31,6 +32,7 @@ export class Ride {
     if (this.grind) this.offRail(HOP); else { this.vy = Math.max(HOP, this.vy + 2.2); this.takeoff(); }
     this.ev.push({ t: 'hop' }); return true;
   }
+  burst() { if (this.boost < 1 || this.boostT > .2 || this.down || this.sink) return false; this.boost -= 1; this.boostT = 1.5; this.ev.push({ t: 'boost' }); return true; }
   takeoff() { this.air = true; this.airT = 0; this.from = [this.x, this.z]; this.done = []; }
   offRail(vy) { this.ev.push({ t: 'grindEnd', d: this.grind.d }); this.grind = null; this.noRail = .3; this.vy = vy; this.takeoff(); }
   crash(why) { if (this.down) return; this.down = 1.25; this.trick = null; this.grind = null; this.done = []; this.ev.push({ t: 'crash', why }); }
@@ -41,7 +43,7 @@ export class Ride {
     this.noRail = Math.max(0, this.noRail - dt); this.squash *= 1 - 5 * dt; this.wheel += this.v * dt / .25;
     if (this.grind) return this.stepRail(dt, inp);
 
-    const want = inp.yaw, boosting = this.boosting = !!inp.boost && this.boost > 0 && want !== null, top = boosting ? BOOST : inp.v ?? 0; if (boosting) this.boost = Math.max(0, this.boost - .34 * dt);
+    this.boostT = Math.max(0, this.boostT - dt); const want = inp.yaw, boosting = this.boosting = this.boostT > 0 && want !== null, top = boosting ? BOOST : inp.v ?? 0;
     if (!this.air) {
       if (want !== null) {
         const d = wrap(want - this.yaw), r = 4.4 - Math.min(this.v, 14) * .13, s = clamp(d * 7, -r, r); this.yaw += s * dt; this.steer += (s - this.steer) * Math.min(1, dt * 12);

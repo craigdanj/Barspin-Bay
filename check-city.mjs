@@ -17,8 +17,8 @@ for (const [name, route] of Object.entries(ROUTES)) {
 }
 // Gaps, at normal top speed and with boost
 for (const g of GAPS) for (const boost of [false, true]) {
-  const r = new Ride(ROUTES.rooftop, 0), yaw = Math.atan2(g.t[0] - g.s[0], g.t[1] - g.s[1]); r.put(g.s[0], g.s[1], yaw, boost ? 9 : 5); r.boost = 1; let hit = null, log = [];
-  for (let t = 0; t < 12 && !hit; t += 1 / 120) { const y = Math.atan2(g.t[0] - r.x, g.t[1] - r.z), past = Math.abs(Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw))) > 1.2; if (past) break; r.step(1 / 120, { yaw: y, v: 12.5, boost }); for (const e of r.ev.splice(0)) { if (['splash', 'crash', 'bump'].includes(e.t)) log.push(`${e.t} ${r.x.toFixed(0)},${r.z.toFixed(0)}`); if (e.t === 'land') { log.push(`${e.from.map(v => v.toFixed(0))}>${e.to.map(v => v.toFixed(0))}`); if (Math.hypot(e.from[0] - g.a[0], e.from[1] - g.a[1]) < g.a[2] && Math.hypot(e.to[0] - g.b[0], e.to[1] - g.b[1]) < g.b[2]) hit = e; } } }
+  const r = new Ride(ROUTES.rooftop, 0), yaw = Math.atan2(g.t[0] - g.s[0], g.t[1] - g.s[1]); r.put(g.s[0], g.s[1], yaw, boost ? 9 : 5); let hit = null, log = [];
+  for (let t = 0; t < 12 && !hit; t += 1 / 120) { const y = Math.atan2(g.t[0] - r.x, g.t[1] - r.z), past = Math.abs(Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw))) > 1.2; if (past) break; if (boost) r.boostT = 1; r.step(1 / 120, { yaw: y, v: 12.5 }); for (const e of r.ev.splice(0)) { if (['splash', 'crash', 'bump'].includes(e.t)) log.push(`${e.t} ${r.x.toFixed(0)},${r.z.toFixed(0)}`); if (e.t === 'land') { log.push(`${e.from.map(v => v.toFixed(0))}>${e.to.map(v => v.toFixed(0))}`); if (Math.hypot(e.from[0] - g.a[0], e.from[1] - g.a[1]) < g.a[2] && Math.hypot(e.to[0] - g.b[0], e.to[1] - g.b[1]) < g.b[2]) hit = e; } } }
   if (hit) console.log(`gap ${g.name}${boost ? ' (boost)' : ''}: ${hit.d.toFixed(1)} m, ${hit.air.toFixed(2)} s`); else if (boost) console.log(`note ${g.name} overshoots with boost: ${log.join(' ')}`); else fail(`${g.name}: ${log.join(' ')}`);
 }
 // Where a bike can get to without jumping, on a 1 m grid, with the shortest way there
