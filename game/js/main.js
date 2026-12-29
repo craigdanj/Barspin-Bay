@@ -7,9 +7,11 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { TRICKS } from './ride.js';
 
-const $ = id => document.getElementById(id), native = window.webkit?.messageHandlers?.bmx, post = m => { try { native?.postMessage(m); } catch { } };
-if (location.protocol.startsWith('http')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&display=swap'; document.head.append(l); }
-const KEY = 'bmx-city', load = () => { try { return JSON.parse(window.BMX_SAVE || localStorage.getItem(KEY) || 'null'); } catch { return null; } };
+const $ = id => document.getElementById(id), host = window.BMXHost, native = window.webkit?.messageHandlers?.bmx || (host && { postMessage: m => host.post(JSON.stringify(m)) }), post = m => { try { native?.postMessage(m); } catch { } };
+if (!native && location.protocol.startsWith('http')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&display=swap'; document.head.append(l); }
+const KEY = 'bmx-city', load = () => { try { return JSON.parse(window.BMX_SAVE || host?.load() || localStorage.getItem(KEY) || 'null'); } catch { return null; } };
+// Android tells the page where the camera cut-out is; iPhones do that by themselves
+window.bmxInsets = t => t.split(',').forEach((v, i) => document.documentElement.style.setProperty('--s' + 'ltrb'[i], v + 'px')); if (host) bmxInsets(host.insets());
 const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
 
 const city = buildCity(), sound = new Sound(); await paint(); let view; try { view = new View($('view'), $('stage'), city); } catch (e) { $('load').textContent = 'BMX City needs 3D graphics, which are turned off or missing here.'; throw e; }
@@ -28,7 +30,7 @@ const app = {
 const STEPS = ['high', 'medium', 'low'], perf = { // in Auto, step the graphics down if frames run late, but only if that helps
   reset(q) { Object.assign(perf, { avg: .016, n: 0, was: 0, stop: false, at: STEPS.indexOf(q) }); },
   watch(dt) {
-    if (app.game.save.set.quality !== 'auto' || document.hidden || dt > .2 || perf.stop) return; perf.avg += (dt - perf.avg) * .04; if (++perf.n < 120) return;
+    if (app.game.save.set.quality !== 'auto' || document.hidden || dt > .5 || perf.stop) return; perf.avg += (dt - perf.avg) * .04; if (++perf.n < 120) return;
     if (perf.was) { if (perf.avg > perf.was * .94) { view.quality(STEPS[--perf.at]); perf.stop = true; return; } perf.was = 0; }
     if (perf.avg > .0205 && perf.at < 2) { perf.was = perf.avg; view.quality(STEPS[++perf.at]); perf.n = 0; }
   }
@@ -57,7 +59,9 @@ function tick(dt, show = true) {
   const want = app.mode === 'map' ? 1 : 0; view.over += (want - view.over) * Math.min(1, dt * 5); if (Math.abs(want - view.over) < .004) view.over = want; view.sync(g, app.paused ? 0 : dt); if (app.paused) view.clock += dt * .5; ui.time(g.night); if (app.mode === 'play') ui.hud(g, dt); if (!show) return; const sky = view.render(g); sound.ride(h, sky, dt, app.paused || g.demo); if (app.mode === 'map') ui.mapFrame(g, view);
 }
 function frame(t) { requestAnimationFrame(frame); const raw = (t - last) / 1000; if (app.paused && app.mode !== 'map' && ++idle % 2) return; last = t; tick(Math.min(.05, Math.max(0, raw))); if (!app.paused) perf.watch(raw); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (app.mode === 'play') app.pause(); app.store(); sound.c?.suspend(); } else sound.c?.resume(); });
+window.bmxLeave = () => { if (app.mode === 'play') app.pause(); app.store(); };
+window.bmxBack = () => { if (app.mode === 'play') app.pause(); else if (app.mode !== 'title') app.resume(); else if (document.body.dataset.screen === 'sheet') app.title(); else return false; return true; }; // Android's back button: false means leave the game
+document.addEventListener('visibilitychange', () => { if (document.hidden) { bmxLeave(); sound.c?.suspend(); } else sound.c?.resume(); });
 // For checking from the console: run(seconds) advances the game, bench(n) times full frames including the graphics chip.
 window.bmx = { app, view, input, ui, tick, run(sec, inp, until) { const r = input.read; if (inp) input.read = () => typeof inp === 'function' ? inp(app.game.hero) : inp; for (let t = 0; t < sec; t += 1 / 60) { tick(1 / 60, false); if (until?.(app.game)) break; } input.read = r; tick(0); }, bench(n = 60) { const gl = view.r.getContext(), b = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } return +((performance.now() - t) / n).toFixed(2); }, at(x, z, tod, yaw = 0) { const g = app.game; g.hero.put(x, z, yaw, 0); if (tod !== undefined) g.save.tod = tod; view.look.set(x, g.hero.y, z); tick(1 / 60); tick(1 / 60); } };
 view.look.set(app.game.hero.x, 0, app.game.hero.z); tick(1 / 60); app.title(); post({ ready: true }); requestAnimationFrame(t => { last = t; frame(t); });
