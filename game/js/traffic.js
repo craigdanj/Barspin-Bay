@@ -4,13 +4,13 @@ import { rng } from './geo.js';
 
 const link = (a, b) => { const [i, j] = a, [m, n] = b; return i === m ? hasV(i, Math.min(j, n)) : hasH(j, Math.min(i, m)); };
 const next = (a, from) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [a[0] + d[0], a[1] + d[1]]).filter(b => b[0] >= 0 && b[1] >= 0 && b[0] < 7 && b[1] < 7 && link(a, b) && !(from && b[0] === from[0] && b[1] === from[1]));
-const id = n => n[0] * 7 + n[1], LANE = 2.3, IN = 9;
+const same = (o, c) => id(o.a) === id(c.a) && id(o.b) === id(c.b), id = n => n[0] * 7 + n[1], LANE = 2.3, IN = 9;
 // A lane from one crossing to the next, on the right-hand side
 const lane = (a, b) => { const x0 = R[a[0]], z0 = R[a[1]], x1 = R[b[0]], z1 = R[b[1]], dx = Math.sign(x1 - x0), dz = Math.sign(z1 - z0), ox = -dz * LANE, oz = dx * LANE; return { x0: x0 + dx * IN + ox, z0: z0 + dz * IN + oz, x1: x1 - dx * IN + ox, z1: z1 - dz * IN + oz, dx, dz, len: 72 - 2 * IN }; };
 
 export class Traffic {
-  constructor(n = 26) {
-    this.R = rng(5); this.lock = new Map(); this.cars = []; const used = new Set();
+  constructor(n = 26, seed = 5) {
+    this.R = rng(seed); this.lock = new Map(); this.cars = []; const used = new Set();
     while (this.cars.length < n) { const a = [Math.floor(this.R() * 7), Math.floor(this.R() * 7)], o = next(a); if (!o.length) continue; const b = o[Math.floor(this.R() * o.length)], k = id(a) * 49 + id(b); if (used.has(k)) continue; used.add(k); const c = { a, b, l: lane(a, b), s: 10 + this.R() * 30, v: 6, turn: null, x: 0, z: 0, dx: 0, dz: 1, i: this.cars.length }; this.place(c); this.cars.push(c); }
   }
   place(c) {
@@ -22,11 +22,11 @@ export class Traffic {
     for (const c of this.cars) {
       let top = 7.5;
       for (const r of riders) if (r.y < 2) { const dx = r.x + Math.sin(r.yaw) * r.v * .5 - c.x, dz = r.z + Math.cos(r.yaw) * r.v * .5 - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 11 && Math.abs(dx * c.dz - dz * c.dx) < 3) top = 0; }
-      for (const o of this.cars) if (o !== c) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 8.5 && Math.abs(dx * c.dz - dz * c.dx) < 1.6 && o.dx * c.dx + o.dz * c.dz > -.3) top = Math.min(top, f < 6.6 ? 0 : o.v); }
+      for (const o of this.cars) if (o !== c && (same(o, c) || c.turn && id(o.a) === id(c.b) && id(o.b) === id(c.n))) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 8.5 && Math.abs(dx * c.dz - dz * c.dx) < 1.6 && o.dx * c.dx + o.dz * c.dz > -.3) top = Math.min(top, f < 6.6 ? 0 : o.v); }
       if (!c.turn && c.s > c.l.len - 7) { // ask for the crossing, stop at the line until it is ours
         const k = id(c.b); if (!c.n) { const o = next(c.b, c.a); c.n = o[Math.floor(this.R() * o.length)] ?? c.a; }
         const l = lane(c.b, c.n), room = !this.cars.some(o => o !== c && !o.turn && id(o.a) === k && id(o.b) === id(c.n) && o.s < 7);
-        if (!this.lock.has(k) && room) this.lock.set(k, c); if (this.lock.get(k) !== c) top = Math.min(top, Math.max(0, (c.l.len - c.s) * 1.4));
+        const first = !this.cars.some(o => o !== c && !o.turn && same(o, c) && o.s > c.s); if (!this.lock.has(k) && room && first) this.lock.set(k, c); if (this.lock.get(k) !== c) top = Math.min(top, Math.max(0, (c.l.len - c.s) * 1.4));
         else if (c.s >= c.l.len) { const p = [c.l.x1, c.l.z1], r = [l.x0, l.z0], straight = Math.abs(c.l.dx * l.dx + c.l.dz * l.dz) > .5, q = straight ? [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2] : c.l.dx ? [r[0], p[1]] : [p[0], r[1]]; const d = Math.hypot(p[0] - q[0], p[1] - q[1]) + Math.hypot(r[0] - q[0], r[1] - q[1]); c.turn = { p, q, r, len: d * (straight ? 1 : .82) }; c.nl = l; c.s = 0; }
       }
       if (c.turn) top = Math.min(top, 6);
