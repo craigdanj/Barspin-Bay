@@ -1,5 +1,5 @@
 // Riding physics on the height field, plus the autopilot that other riders use.
-import { heightAt, inWater, findRail } from './surface.js';
+import { heightAt, inWater, islet, findRail } from './surface.js';
 
 export const G = 12.5, HOP = 4.9, TOP = 12.5, BOOST = 17;
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -77,7 +77,7 @@ export class Ride {
     }
     this.x = nx; this.z = nz; this.crank += (this.air ? 0 : want !== null && top >= this.v - .5 ? this.v * .55 : 0) * dt * 2;
     if (!this.air && h < -.3 && inWater(nx, nz)) { this.sink = 1; this.trick = null; this.ev.push({ t: 'splash' }); return; }
-    if (!this.air && !this.down && (this.st += dt) > .5 && !inWater(nx, nz, 1.6)) { this.st = 0; this.safe = { x: nx, z: nz, yaw: this.yaw }; }
+    if (!this.air && !this.down && (this.st += dt) > .5 && !inWater(nx, nz, 1.6) && !islet(nx, nz)) { this.st = 0; this.safe = { x: nx, z: nz, yaw: this.yaw }; }
     const s = Math.sin(this.yaw) * .5, c = Math.cos(this.yaw) * .5; let tp;
     if (this.air) tp = -Math.atan2(this.vy, Math.max(this.v, 3)) * .75; else { const f = heightAt(nx + s, nz + c), b = heightAt(nx - s, nz - c); tp = Math.abs(f - b) < 1.5 ? -Math.atan2(f - b, 1) : 0; }
     this.pitch += (tp - this.pitch) * Math.min(1, dt * (this.air ? 6 : 16)); this.roll += ((this.air ? 0 : clamp(-this.steer * this.v * .034, -.55, .55)) - this.roll) * Math.min(1, dt * 9);

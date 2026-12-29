@@ -50,6 +50,9 @@ export function inWater(x, z, m = 0) {
   return x > BASIN.x0 - m && x < BASIN.x1 + m && z > BASIN.z0 - m && z < BASIN.z1 + m;
 }
 
+// Islands and the barge: fine to land on, but never where a wet rider is put back.
+export const islet = (x, z) => (x > 112 && x < 178 && z > 138 && z < 158) || (x > 169 && x < 193 && z > -119 && z < -105) || (x > 19 && x < 29 && z > 28 && z < 38);
+
 /* ---------- skatepark bowl and pump track, as in the look prototype ---------- */
 export const BOWL = { x: -40, z: -42, R: 10, D: 2 };
 export const bowlY = r => { const t = Math.min(1, Math.max(0, (r / BOWL.R - .4) / .6)); return -BOWL.D * (1 - Math.pow(t, 1.7)); };

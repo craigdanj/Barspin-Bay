@@ -59,7 +59,7 @@ export function buildCity() {
     lay(B(2, 1), M.walk, T.pavers);
     building(-61, -134, -40, -118, 4, { open: 1, bare: 1, wall: M.wallA }); building(-61, -112, -40, -97, 3.4, { open: 1, bare: 1 }); building(-61, -92, -40, -82, 2.9, { open: 1, bare: 1 });
     ramp(-32, -126, 6, 16, 4 - WALK, -PI / 2, 1, M.concrete, { type: T.slab, chev: 1, noLip: 1 }); for (const z of [-129.1, -122.9]) S.rod([-24, .9, z], [-40, 4.8, z], .07, M.ride);
-    ramp(-50, -120, 5, 4, .9, 0, 1.4, M.wood, { y0: 4, chev: 1 });
+    ramp(-50, -120, 5, 4, .9, 0, 1.4, M.wood, { y0: 4, chev: 1 }); ramp(-50, -98.6, 5, 3.2, .6, 0, 1.4, M.wood, { y0: 3.4 });
     for (const [x, z, h, d] of [[-60.6, -126, 4, 16], [-60.6, -104.5, 3.4, 15], [-60.6, -87, 2.9, 10], [-40.4, -104.5, 3.4, 15], [-40.4, -87, 2.9, 10]]) { S.box(x, h, z, .3, .5, d, M.trim); solid(x, z, .3, d, h + .5); }
     for (const [z, h] of [[-118.05, 4], [-112, 3.4], [-97, 3.4], [-92, 2.9], [-82, 2.9]]) S.rod([-60, h + .05, z], [-41, h + .05, z], .1, M.ride);
     building(-34, -115, -10, -100, 6.4); building(-34, -95, -22, -82, 7.4); building(-18, -95, -10, -82, 11); tree(-14, -130, 1); planter(-20, -119, 6, 1.3);
@@ -92,6 +92,7 @@ export function buildCity() {
   { // Container line: up, over the gap, down
     lay(B(4, 1), M.concrete, T.slab);
     for (const x of [106.7, 109.3]) for (const [z, m] of [[-96.2, M.accA], [-102.4, M.accC], [-114.7, M.accB], [-120.9, M.carB]]) container(x, z, WALK, x < 108 ? m : pick(boxes));
+    solid(108, -99.3, 5.1, 12.3, WALK + 2.6); solid(108, -117.8, 5.1, 12.3, WALK + 2.6); // no crack between the boxes
     ramp(108, -87.6, 5, 11, 2.6, PI, 1, M.metal, { chev: 1, noLip: 1 }); ramp(108, -103.7, 4.6, 3.6, .75, PI, 1.4, M.wood, { y0: WALK + 2.6 }); ramp(108, -128, 5, 8, 2.6, 0, 1, M.metal, { noLip: 1 });
     for (const z of [-105.45, -111.6]) S.rod([105.6, 2.75, z], [110.4, 2.75, z], .1, M.ride);
     building(83, -134, 97, -112, 6.4, { wall: M.wallD }); for (const z of [-100, -90]) container(90, z, WALK, pick(boxes), true); rail([118, .85, -128], [118, .85, -118]); deck(126, -92, 10, 1.2, .5 + WALK, M.concrete, T.slab, { ledge: 1 });
