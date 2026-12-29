@@ -113,7 +113,7 @@ void main(){
     vec3 col=mix(mix(vec3(.02,.17,.24),vec3(.09,.5,.47),smoothstep(.3,1.,r*r))*(uSunC*.22*mix(.45,1.,sh)+uSky*.75),vec3(.008,.04,.044),uN);
     vec2 rn=n; if(uWet>.01){vec2 g=w*1.1,id=floor(g);float hh=h21(id),ph=fract(t*.8+hh*7.);vec2 c=fract(g)-.5-(vec2(h11(hh*31.),h11(hh*17.))-.5)*.5;float dd=length(c);rn+=uWet*normalize(c+1e-4)*sin((dd-ph*.5)*40.)*smoothstep(.12,0.,abs(dd-ph*.5))*(1.-ph)*.8;}
     vec3 rf=uReflOn>0.?refl(rn*mix(vec2(.007,.012),vec2(.018,.03),uN)):mix(uSky,uFog,.4); col=mix(col,rf,mix(.34,.62,uN));
-    if(Dy){vec3 V=normalize(cameraPosition-vW),wn=normalize(vec3(n.x*.9,1.,n.y*.9)),H=normalize(V+normalize(vec3(-.2,.75,-.6)));col+=(1.-uN)*(vec3(1.,.8,.5)*pow(max(dot(wn,H),0.),420.)*1.5*sh*smoothstep(.45,.75,vn(w*.16+t*.05))+vec3(.9,.78,.6)*.35*smoothstep(.955,.99,r+.012*sin(t*1.4+w.x*1.7)+.01*vn(w*2.)));}
+    if(Dy){vec3 V=normalize(cameraPosition-vW),wn=normalize(vec3(n.x*.9,1.,n.y*.9)),H=normalize(V+normalize(vec3(-.2,.75,-.6)));col+=(1.-uN)*(vec3(1.,.8,.5)*pow(max(dot(wn,H),0.),420.)*1.5*smoothstep(.7,.15,px)*sh*smoothstep(.45,.75,vn(w*.16+t*.05))+vec3(.9,.78,.6)*.35*smoothstep(.955,.99,r+.012*sin(t*1.4+w.x*1.7)+.01*vn(w*2.)));}
     if(uL>.01){vec3 lm=texture(uLM,w/${WORLD}.+.5).rgb;col+=lm*lm*.12*uL;}
     oC=vec4(col,1.);return;
   }
