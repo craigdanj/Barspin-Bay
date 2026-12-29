@@ -1,19 +1,37 @@
-# BMX City (working title)
+# BMX City
 
-A 3D open world BMX game. You ride from one part of the city to another by finding lines through its roads, parks, ramps, roofs and water.
+A 3D open world BMX game for phones. You ride an island city from a fixed overhead angle, and the camera follows without ever turning. Day looks like golden hour. As night falls the lamps come on and it rains.
 
-## Decided for the prototypes
+## Play it
 
-- **Camera**: fixed angle, 50° down, city turned 45° so two sides of every building show. It follows the rider and zooms, and never turns.
-- **Seeing the rider**: anything between the camera and the rider is cut away. Tall buildings sit on the far sides, low houses on the near sides.
-- **Judging height from above**: a trail, the rider's shadow and a landing ring appear on every jump.
-- **One colour means "ride this"**: ramp lips, rails, run-up arrows and goals share a colour used for nothing else on the street.
-- **Surface**: the city is a height field, so any roof, ledge or bank can be ridden.
+**iPhone or iPad:** open `ios/BMXCity.xcodeproj` in Xcode, choose a simulator or your device, and press Run. A real device needs your Apple account under Signing & Capabilities. `./run-ios.sh` builds for the simulator from the command line.
 
-## Look prototypes
+**Browser, for quick checks:** `python3 -m http.server 5189 --directory game`, then open http://localhost:5189.
 
-`look-prototypes/` holds one rideable neighbourhood drawn in three looks: Golden hour, Zine and After rain.
+| | Touch | Keyboard | Gamepad |
+|---|---|---|---|
+| Ride | Left thumb | W A S D or arrows, or hold the mouse | Left stick |
+| Hop | Tap the right side | Space | A |
+| Trick | Flick in the air: up backflip, down tabletop, left 360, right tailwhip; tap for a barspin | 1 to 5 | Right stick |
+| Boost | Boost button | Shift | Right trigger |
+| Map, pause | Buttons | M, Escape | Back, Start |
 
-    python3 -m http.server 5188 --directory look-prototypes
+Land on a rail to grind it. A trick must finish before the wheels touch. The ring on the ground shows where you will land.
 
-`node check-route.mjs` rides the demo route without graphics and reports crashes, splashes and jump sizes.
+## What is in the city
+
+16 jobs (races, deliveries and trick jams, some only by day or by night), 20 named gaps, 60 tokens, 24 places and 8 bikes to earn.
+
+## How it is put together
+
+- `game/` is the whole game: plain JavaScript with three.js included. There is no build step.
+  - `surface.js` is the ground, `city.js` and `centre.js` build the city, `kit.js` has the parts they use.
+  - `ride.js` is the bike, `game.js` the rules, `traffic.js` cars and people, `content.js` jobs, gaps and tokens.
+  - `sky.js` sets the time of day, `shader.js` the look, `view.js` draws it.
+- `ios/` is a small app around it. It adds vibration and saving, and never uses the network.
+- `look-prototypes/` has the three looks the style was chosen from.
+
+## Checks
+
+- `node check-city.mjs` rides every course and jumps every gap.
+- `node check-game.mjs` plays every race, runs traffic for five minutes and tests saving.
