@@ -6,7 +6,7 @@
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
-    <application android:label="Bike Stunt City" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true">
+    <application android:label="Barspin Bay" android:icon="@mipmap/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="true" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".GameActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape" android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen">
             <intent-filter>
