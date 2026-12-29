@@ -53,7 +53,7 @@ body:not(.touch) #boost{right:var(--r);bottom:var(--b)}
 /* Title */
 #title{display:grid;align-content:end;justify-items:start;gap:14px;padding:var(--t) var(--r) calc(var(--b) + 8px) calc(var(--l) + 12px);background:linear-gradient(75deg,#3a1d22d9 0,#3a1d2299 28%,#3a1d2200 58%);color:#fff8ea}
 [data-time=night] #title{background:linear-gradient(75deg,#041411e6 0,#04141199 30%,#04141100 60%)}
-#title h1{font-size:clamp(64px,27vh,190px);line-height:.8;font-weight:900;letter-spacing:-.03em;padding-bottom:.14em;text-shadow:0 .045em 0 var(--chip)}[data-time=night] #title h1{color:#3dffb0}
+#title h1{font-size:clamp(64px,min(27vh,19vw),190px);line-height:.8;font-weight:900;letter-spacing:-.03em;padding-bottom:.14em;text-shadow:0 .045em 0 var(--chip)}[data-time=night] #title h1{color:#3dffb0}
 #title nav{display:flex;gap:10px;flex-wrap:wrap}#title nav button{min-width:104px}#title .main{min-width:150px;font-size:20px}
 
 /* Map */
