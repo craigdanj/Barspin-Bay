@@ -2,9 +2,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { M } from './geo.js';
 
-// A skin over rings going down: [height, half width, reach forward, reach back, how pointed the front is]. from and to: the part to cover, in degrees from straight ahead
-function skin(rings, from = -180, to = 180, n = 32) {
-  const p = [], ix = [], g = new THREE.BufferGeometry(); rings.forEach(([y, w, f, b, k = 1], j) => { for (let i = 0; i <= n; i++) { const a = (from + (to - from) * i / n) * Math.PI / 180, c = Math.cos(a); p.push(w * Math.sin(a), y, c > 0 ? f * c ** k : b * c); if (j && i < n) { const q = j * (n + 1) + i, o = q - n - 1; ix.push(o, q, o + 1, o + 1, q, q + 1); } } });
+// A skin over rings going down: [height, half width, reach forward, reach back, how pointed the front is, degrees left open at each end]. from and to: the part to cover, in degrees from straight ahead
+export function skin(rings, from = -180, to = 180, n = 32) {
+  const p = [], ix = [], g = new THREE.BufferGeometry(); rings.forEach(([y, w, f, b, k = 1, e = 0], j) => { for (let i = 0; i <= n; i++) { const a = (from + e + (to - from - 2 * e) * i / n) * Math.PI / 180, c = Math.cos(a); p.push(w * Math.sin(a), y, c > 0 ? f * c ** k : b * c); if (j && i < n) { const q = j * (n + 1) + i, o = q - n - 1; ix.push(o, q, o + 1, o + 1, q, q + 1); } } });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 // The full-face helmet, like the ones downhill racers wear: long visor, goggles, and a chin guard that reaches forward
