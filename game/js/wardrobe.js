@@ -3,7 +3,7 @@ const list = l => l.map(([name, c, need = 0, more]) => ({ id: name.toLowerCase()
 const style = (name, need, id) => [name, null, need, { id }];
 
 export const LISTS = {
-  top: list([style('T-shirt', 0, 'tee'), style('Long sleeve', 0, 'long'), style('Vest', 150, 'vest'), style('Hoodie', 400, 'hoodie'), style('Tang shirt', 700, 'tang'), style('Race top', 1100, 'race')]),
+  top: list([style('T-shirt', 0, 'tee'), style('Long sleeve', 0, 'long'), style('Vest', 150, 'vest'), style('Hoodie', 400, 'hoodie'), style('Tang shirt', 700, 'tang'), style('Puffer vest', 900, 'puffer'), style('Race top', 1100, 'race')]),
   topC: list([['Blue', '#2340e6'], ['White', '#ffffff'], ['Black', '#1d1f27'], ['Grey', '#8b919c'], ['Orange', '#f59e2b', 100], ['Red', '#d64545', 200], ['Yellow', '#ffd23f', 350], ['Green', '#2f9a5f', 550], ['Teal', '#14a596', 800], ['Brown', '#7a4a2a', 1100], ['Pink', '#f277b0', 1500], ['Purple', '#7c5cff', 2000], ['Neon', '#e8ff4a', 2800], ['Coral', '#ff4a3a', 3600]]),
   legs: list([style('Trousers', 0, 'long'), style('Shorts', 0, 'shorts'), style('Baggy', 300, 'baggy'), style('Knee pads', 900, 'pads')]),
   legsC: list([['Black', '#26242e'], ['Navy', '#2b2f3a'], ['Denim', '#3d5a80'], ['Grey', '#3b3d47', 100], ['Khaki', '#a08a5c', 200], ['Brown', '#5a3d34', 350], ['Blue', '#2f6fd0', 550], ['Teal', '#1f9e96', 800], ['Dark brown', '#2c241f', 1100], ['Purple', '#33254a', 1500], ['Red', '#c93a30', 2200], ['White', '#ffffff', 3200]]),
