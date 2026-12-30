@@ -1,6 +1,6 @@
 # Barspin Bay
 
-A 3D open world BMX game for phones. You ride an island city from a fixed overhead angle, and the camera follows without ever turning. Day looks like golden hour. As night falls the lamps come on and it rains.
+A 3D open world BMX game for phones. You ride an island city from a fixed overhead angle, and the camera follows without ever turning. Day looks like golden hour. As night falls the lamps come on, and about half the nights bring rain. A full day takes 12 minutes.
 
 ## Play it
 

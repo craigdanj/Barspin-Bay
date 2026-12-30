@@ -70,7 +70,7 @@ export class UI {
   }
   settings() {
     const S = this.app.game.save.set, box = el('div', undefined, 'set'), line = (n, k, opts) => { const d = el('div'); for (const [t, v] of opts) { const b = el('button', t); b.setAttribute('aria-pressed', S[k] === v); b.onclick = () => { S[k] = v; this.app.apply(); this.app.store(); this.app.sound.play('tap'); this.settings(); }; d.append(b); } box.append(el('span', n), d); };
-    line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['After rain', 'night']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);
+    line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['Rainy night', 'night'], ['Clear night', 'clear']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);
     this.sheet('Settings', null, box, this.row(['Done', () => this.back(), 1]));
   }
   result(r) {

@@ -96,7 +96,7 @@ export class View {
     this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
   }
   render(game) {
-    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, k, ext } = this.aim(), s = skyAt(game.save.tod, KITS[game.save.kit]); r.info.reset();
+    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, k, ext } = this.aim(), s = skyAt(game.save.tod, KITS[game.save.kit], game.wx); r.info.reset();
     s.pal.forEach((c, i) => U.uPal.value[i].copy(c)); U.uTime.value = this.clock % 4000; U.uN.value = s.n; U.uL.value = s.lamps; U.uWet.value = s.wet; U.uSun.value.copy(s.sun); U.uSunC.value.fromArray(s.sunC); U.uSky.value.fromArray(s.sky); U.uGnd.value.fromArray(s.gnd); U.uFog.value.fromArray(s.fog); mCity.uniforms.uCut.value = k < .3 ? 1 : 0;
     const L = this.sun, sc = L.shadow.camera, far = Math.max(210, ext * 1.7), tx = ext * 8 / this.q.shadow; if (Math.abs(sc.right - ext) > .01) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = far * 2.3; sc.updateProjectionMatrix(); } const sp = p.clone(); sp.x = Math.round(sp.x / tx) * tx; sp.z = Math.round(sp.z / tx) * tx; L.target.position.copy(sp); L.position.copy(sp).addScaledVector(s.sun, far); L.target.updateMatrixWorld(); r.shadowMap.needsUpdate = true;
     const bg = (this.bg ??= new THREE.Color()); U.uReflOn.value = 0; U.uRefl.value = this.none;

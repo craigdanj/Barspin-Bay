@@ -20,9 +20,10 @@ export const SPEED = 24 / 720; // game hours per second: a full day takes 12 min
 
 const out = { sun: new THREE.Vector3(), sunC: [0, 0, 0], pal: Array.from({ length: 64 }, () => new THREE.Vector4()) };
 // Everything the renderer needs for a clock time, 0 to 24.
-export function skyAt(h, kit) {
+// rain: 1 for a night of rain, 0 for a clear one.
+export function skyAt(h, kit, rain = 1) {
   const n = nightAt(h), dusk = 4 * n * (1 - n), day = Math.min(1, Math.max(0, (h - 5) / 14.5));
-  out.n = n; out.lamps = step(.3, .75, n); out.wet = step(.4, .95, n); out.rain = step(.55, 1, n);
+  out.n = n; out.lamps = step(.3, .75, n); out.wet = step(.4, .95, n) * rain; out.rain = step(.55, 1, n) * rain;
   if (n < .5) { // the sun drifts across the golden side of the sky and sinks
     const az = DAY.az + (.5 - day) * .9, el = mix(.3, .6, Math.sin(Math.PI * day)) * (1 - n * .8), k = Math.pow(1 - 2 * n, .8), low = 1 - Math.sin(Math.PI * day);
     out.sun.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); out.sunC = [DAY.sunC[0] * k, DAY.sunC[1] * k * (1 - low * .14 - n * .5), DAY.sunC[2] * k * (1 - low * .3 - n * .7)];
