@@ -6,7 +6,7 @@ import { HERE } from './maps.js';
 import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
 import { DAY, NIGHT } from './sky.js';
 import { QUALITY } from './view.js';
-import { TRICKS, DONE } from './ride.js';
+import { TRICKS, BIG, DONE, LATE } from './ride.js';
 
 const $ = id => document.getElementById(id), el = (t, txt, c) => { const e = document.createElement(t); if (txt !== undefined) e.textContent = txt; if (c) e.className = c; return e; };
 const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${(Math.max(0, s) % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], num = n => Math.round(n).toLocaleString('en');
@@ -34,7 +34,8 @@ export class UI {
     if (!game.job) JOBS.forEach(j => { if (game.canStart(j)) dot(j.x, j.z, 8, (game.save.jobs[j.id] || 0) >= 1 ? '#fff8ea' : rc); }); for (const r of game.rivals) dot(r.x, r.z, 7, '#f0b13a'); if (t) dot(t.x, t.z, 12, rc, true);
     g.save(); g.translate(120, 120); g.rotate(Math.atan2(Math.sin(h.yaw) - Math.cos(h.yaw), -(Math.sin(h.yaw) + Math.cos(h.yaw)))); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 14); g.lineTo(0, 7); g.lineTo(-12, 14); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#15171c'; g.lineWidth = 7; g.stroke(); g.fill(); g.restore();
     const j = game.job; $('goal').hidden = !t; if (t) { const dx = t.x - h.x, dz = t.z - h.z; $('arrow').style.rotate = Math.atan2(dx - dz, -(dx + dz)) + 'rad'; const d = Math.round(Math.hypot(dx, dz)); let a = t.name, b = d + ' m'; if (j) { const run = game.phase === 'on' ? game.t : 0; if (j.kind === 'race') { a = game.phase === 'on' ? nth(Math.min(4, game.rank)) : j.name; b = `${clock(run)}${game.laps > 1 ? `   lap ${game.lap + 1} of ${game.laps}` : ''}`; } else if (j.kind === 'run') { a = clock(j.time - run); b = `${d} m to go`; } else { a = `${num((game.jam || 0))} of ${num(j.goal)}`; b = game.inZone() ? `${clock(j.time - run)} left` : 'Get back to the spot'; } } this.text('gName', a); this.text('gText', b); }
-    this.text2($('cred').firstElementChild, num(game.save.cred)); [...$('boost').querySelectorAll('u')].forEach((u, i) => { const f = Math.round(Math.min(1, Math.max(0, h.boost - i)) * 100) + '%'; if (u.dataset.f !== f) { u.dataset.f = f; u.style.setProperty('--f', f); } }); const air = h.air && h.airT > .05; $('hud').classList.toggle('air', air); if (air) { const left = h.trick ? 0 : h.predict().t; for (const [c, k] of [['u', 4], ['d', 1], ['l', 3], ['r', 2]]) (this.lab ??= {})[c] ??= document.querySelector('#pad .' + c), this.lab[c].classList.toggle('no', left < TRICKS[k].t * DONE + .04); } if (this.hintT > 0 && (this.hintT -= dt) <= 0) $('hint').classList.remove('on');
+    this.text2($('cred').firstElementChild, num(game.save.cred)); [...$('boost').querySelectorAll('u')].forEach((u, i) => { const f = Math.round(Math.min(1, Math.max(0, h.boost - i)) * 100) + '%'; if (u.dataset.f !== f) { u.dataset.f = f; u.style.setProperty('--f', f); } }); const air = h.air && h.airT > .05; $('hud').classList.toggle('air', air); if (air) { const left = h.predict().t; for (const [c, k] of [['u', 4], ['d', 1], ['l', 3], ['r', 2]]) {
+      const e = (this.lab ??= {})[c] ??= document.querySelector('#pad .' + c), twice = h.trick === TRICKS[k] && h.tt < LATE, q = twice ? BIG[k] : TRICKS[k]; e.classList.toggle('no', h.trick && !twice || left < q.t * (twice ? DONE - h.tt * .5 : DONE) + .04); this.text2(e, q.name); } } if (this.hintT > 0 && (this.hintT -= dt) <= 0) $('hint').classList.remove('on');
   }
   text(id, s) { this.text2($(id), s); }
   text2(e, s) { if (e.textContent !== s) e.textContent = s; }

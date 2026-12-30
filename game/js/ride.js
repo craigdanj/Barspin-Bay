@@ -7,7 +7,14 @@ export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b)
 export const TRICKS = [
   { name: 'Barspin', k: 'bar', t: .48, pts: 100 }, { name: 'Tabletop', k: 'table', t: .58, pts: 120 }, { name: 'Tailwhip', k: 'whip', t: .64, pts: 200 },
   { name: '360', k: 'spin', t: .72, pts: 220 }, { name: 'Backflip', k: 'flip', t: .86, pts: 300 }];
-export const DONE = .8;
+// The same flick again, early in a trick, turns it into the big version. These need a long way to fall.
+export const BIG = [
+  { name: 'Double barspin', k: 'bar', t: .84, pts: 260, n: 2 }, { name: 'Superman', k: 'super', t: 1.05, pts: 420, n: 1 }, { name: 'Double tailwhip', k: 'whip', t: 1.16, pts: 560, n: 2 },
+  { name: '720', k: 'spin', t: 1.25, pts: 620, n: 2 }, { name: 'Double backflip', k: 'flip', t: 1.45, pts: 900, n: 2 }];
+export const DONE = .8, LATE = .7; // how much of a trick must be done to land it, and the last moment to double it
+const ease = t => t * t * (3 - 2 * t);
+// How far into the big trick we already are, so the spin carries on without a jump
+const carry = (tt, b) => { const want = ease(Math.min(1, tt)) / b.n; let a = 0, z = 1; for (let i = 0; i < 14; i++) { const m = (a + z) / 2; if (ease(m) < want) a = m; else z = m; } return a; };
 
 export class Ride {
   constructor(route, i = 0) { this.route = route; this.ev = []; this.boost = 1; this.boostT = 0; // boost: 0 to 3 charges
@@ -26,7 +33,12 @@ export class Ride {
   snap() { let m = 1e9; this.route.forEach((p, i) => { const d = Math.hypot(p.x - this.x, p.z - this.z); if (d < m) { m = d; this.i = i; } }); if (m > 5 || this.down || this.sink) this.place(this.i); }
   // Where and when we land if nothing changes.
   predict() { let { x, y, z, vy } = this, t = 0; const dx = Math.sin(this.yaw) * this.v, dz = Math.cos(this.yaw) * this.v; for (; t < 4; t += .03) { vy -= G * .03; y += vy * .03; x += dx * .03; z += dz * .03; const h = heightAt(x, z); if (y <= h && vy < 0) return { t, x, y: h, z }; } return { t, x, y, z }; }
-  doTrick(k) { if (this.air && !this.trick && !this.down) { this.trick = TRICKS[k]; this.tt = 0; return true; } }
+  doTrick(k, again = true) {
+    if (!this.air || this.down) return false; if (!this.trick) { this.trick = TRICKS[k]; this.tt = 0; this.ut = 0; return true; }
+    if (!again || this.trick !== TRICKS[k] || this.tt > LATE) return false;
+    const tt = carry(this.tt, BIG[k]); if ((DONE - tt) * BIG[k].t + .05 > this.predict().t) return false; // no time for it: keep the single
+    this.tt = tt; this.trick = BIG[k]; this.ut = 0; return true;
+  }
   hop() {
     if (this.sink || this.down || this.air) return false;
     if (this.grind) this.offRail(HOP); else { this.vy = Math.max(HOP, this.vy + 2.2); this.takeoff(); }
@@ -62,7 +74,7 @@ export class Ride {
     const run = Math.hypot(nx - this.x, nz - this.z);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt; this.airT += dt;
-      if (this.trick) { this.tt += dt / this.trick.t; if (this.tt >= 1) { this.done.push(this.trick); this.trick = null; } }
+      if (this.trick) { this.ut += dt; this.tt += dt / this.trick.t; if (this.tt >= 1) { this.done.push(this.trick); this.trick = null; } }
       if (!this.noRail && this.vy < 1.4 && !this.down && !inp.auto) { const f = findRail(nx, this.y, nz, this.yaw); if (f && (!this.trick || this.tt > DONE)) { this.x = nx; this.z = nz; this.grab(f); return; } }
       if (this.y <= h) {
         this.y = h; this.air = false; this.squash = Math.min(1, -this.vy / 8); this.vy = 0; const wet = sunk(nx, nz, h);

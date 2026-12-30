@@ -25,20 +25,20 @@ export class RiderModel {
   bone(m, a, b) { m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(up, t1.subVectors(b, a).normalize()); }
   ik(A, B, l1, l2, pole, a, b) { const d = t2.subVectors(B, A), L = clamp(d.length(), .05, (l1 + l2) * .995), n = d.clone().normalize(), k = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), p = t3.copy(pole).addScaledVector(n, -pole.dot(n)).normalize(), J = A.clone().addScaledVector(n, k).addScaledVector(p, h), E = A.clone().addScaledVector(n, L); this.bone(a, A, J); this.bone(b, J, E); return E; }
   update(r, dt) {
-    const fall = r.down ? Math.min(1, (1.25 - r.down) * 5) * Math.min(1, r.down * 4) : 0, t = r.trick?.k, k = t ? r.tt * r.tt * (3 - 2 * r.tt) : 0, bell = t ? Math.sin(Math.PI * clamp(r.tt, 0, 1)) : 0;
+    const fall = r.down ? Math.min(1, (1.25 - r.down) * 5) * Math.min(1, r.down * 4) : 0, t = r.trick?.k, turns = r.trick?.n || 1, k = t ? r.tt * r.tt * (3 - 2 * r.tt) : 0, bell = t ? Math.sin(Math.PI * clamp(r.tt, 0, 1)) : 0, sup = t === 'super' ? bell * Math.min(1, r.ut * 5) : 0, tab = t === 'table' ? bell : t === 'super' ? bell - sup : 0;
     this.root.position.set(r.x, r.y - (r.sink ? (1 - r.sink) * 1.6 : 0) - fall * .45, r.z); this.root.rotation.y = r.yaw + fall * .9;
-    this.pivot.rotation.set(r.pitch - (t === 'flip' ? k * 6.2832 : 0), t === 'spin' ? k * 6.2832 : 0, r.roll + fall * 1.35, 'YXZ');
+    this.pivot.rotation.set(r.pitch - (t === 'flip' ? k * 6.2832 * turns : 0) + (t === 'super' ? sup * .5 : 0), t === 'spin' ? k * 6.2832 * turns : 0, r.roll + fall * 1.35, 'YXZ');
     this.bike.rotation.set(0, 0, 0); this.bike.position.set(0, 0, 0);
-    if (t === 'table') { this.bike.rotation.z = -bell * 1.25; this.bike.position.set(-bell * .1, bell * .32, bell * .05); }
-    if (t === 'whip') { const a = k * 6.2832; this.bike.rotation.y = a; this.bike.position.set(-.285 * Math.sin(a), bell * .06, .285 * (1 - Math.cos(a))); }
+    if (tab) { this.bike.rotation.z = -tab * 1.25; this.bike.position.set(-tab * .1, tab * .32, tab * .05); } if (sup) this.bike.position.z += sup * .1;
+    if (t === 'whip') { const a = k * 6.2832 * turns; this.bike.rotation.y = a; this.bike.position.set(-.285 * Math.sin(a), bell * .06, .285 * (1 - Math.cos(a))); }
     if (fall) { this.bike.position.set(fall * .35, 0, -fall * .3); this.bike.rotation.y = fall * .7; }
-    this.front.rotation.set(-.12, clamp(r.steer * .16, -.5, .5) + (t === 'bar' ? k * 6.2832 : 0) + (t === 'table' ? bell * .9 : 0) - (t === 'whip' ? k * 6.2832 : 0), 0); this.rw.rotation.x = this.fw.rotation.x = r.wheel; this.cr.rotation.x = r.grind ? Math.PI / 2 : r.crank;
+    this.front.rotation.set(-.12, clamp(r.steer * .16, -.5, .5) + (t === 'bar' ? k * 6.2832 * turns : 0) + tab * .9 - (t === 'whip' ? k * 6.2832 * turns : 0), 0); this.rw.rotation.x = this.fw.rotation.x = r.wheel; this.cr.rotation.x = r.grind ? Math.PI / 2 : r.crank;
     this.sq += ((r.grind ? .13 : r.air ? (r.vy > 1 ? .02 : .1) : r.squash * .22 + Math.min(.08, r.v * .006) + (r.boosting ? .07 : 0)) - this.sq) * Math.min(1, dt * 12); const tuck = this.sq + (t === 'flip' || t === 'spin' ? bell * .14 : 0), pump = r.air || r.grind ? 0 : Math.sin(r.crank * 2) * .012;
-    const lean = -r.roll * .1 + (r.grind ? Math.sin(r.wheel * .15) * .03 : 0), hip = V(lean, 1 - tuck * 1.3 + pump, -.3), ch = V(lean * .4, 1.36 - tuck * 1.5 + pump, .06), mid = hip.clone().lerp(ch, .56);
+    const lean = -r.roll * .1 + (r.grind ? Math.sin(r.wheel * .15) * .03 : 0), hip = V(lean, 1 - tuck * 1.3 + pump + sup * .22, -.3 - sup * .42), ch = V(lean * .4, 1.36 - tuck * 1.5 + pump - sup * .08, .06 - sup * .1), mid = hip.clone().lerp(ch, .56);
     this.torso.position.copy(mid); this.torso.quaternion.setFromUnitVectors(up, t1.subVectors(ch, hip).normalize()); this.head.position.set(ch.x, ch.y + .235, ch.z + .11); this.head.rotation.set(.12, clamp(r.steer * .12, -.4, .4), 0);
     this.body.updateMatrixWorld(true); const inv = this.body.matrixWorld.clone().invert();
     for (const o of this.L) {
-      const s = o.s, foot = t === 'whip' && r.tt < .88 ? V(s * .16, .42 + bell * .12, -.02) : V(s * .15, s * .17, 0).applyMatrix4(this.cr.matrixWorld).applyMatrix4(inv); foot.y += .07; const E = this.ik(V(hip.x + s * .09, hip.y - .04, hip.z), foot, .43, .43, V(s * .45, .25, 1), o.th, o.sh); o.ft.position.copy(E); o.ft.rotation.set(.1, s * .12, 0);
+      const s = o.s, foot = sup > .02 ? V(s * .15, s * .17, 0).applyMatrix4(this.cr.matrixWorld).applyMatrix4(inv).lerp(V(s * .13, 1.12, -1.5), sup) : t === 'whip' && r.tt < .88 ? V(s * .16, .42 + bell * .12, -.02) : V(s * .15, s * .17, 0).applyMatrix4(this.cr.matrixWorld).applyMatrix4(inv); foot.y += .07; const E = this.ik(V(hip.x + s * .09, hip.y - .04, hip.z), foot, .43, .43, V(s * .45, .25, 1), o.th, o.sh); o.ft.position.copy(E); o.ft.rotation.set(.1, s * .12, 0);
       const hand = t === 'bar' && r.tt < .86 ? V(ch.x + s * (.4 + bell * .12), ch.y - .16, ch.z + .22) : V(s * .33, .365, -.065).applyMatrix4(this.front.matrixWorld).applyMatrix4(inv), H = this.ik(V(ch.x + s * .19, ch.y - .01, ch.z), hand, .29, .29, V(s * .9, .25, -.35), o.ua, o.fa); o.hd.position.copy(H);
     }
   }

@@ -45,7 +45,7 @@ const tell = (k, e) => {
 };
 const num = n => Math.round(n).toLocaleString('en');
 app.game = new Game(SAVED, tell); const ui = app.ui = new UI(app, city);
-const act = { hop: () => app.game.hero.hop(), trick: k => { const ok = app.game.hero.doTrick(k); if (ok) sound.play('trick'); return ok; }, boost: () => { if (app.mode === 'play') { const ok = app.game.hero.burst(); if (ok) learned('boost', 1); } }, pause: () => app.pause(), map: () => app.openMap(), go: () => app.go() };
+const act = { hop: () => app.game.hero.hop(), trick: (k, again) => { const ok = app.game.hero.doTrick(k, again); if (ok) sound.play('trick'); return ok; }, boost: () => { if (app.mode === 'play') { const ok = app.game.hero.burst(); if (ok) learned('boost', 1); } }, pause: () => app.pause(), map: () => app.openMap(), go: () => app.go() };
 const input = new Input($('stage'), act); perf.reset('high'); app.apply(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => sound.wake(), true);
 
 /* First ride: one short tip at a time, each shown until it is done */

@@ -17,7 +17,7 @@ export class Input {
     canvas.addEventListener('pointermove', e => {
       const [x, y] = at(e); if (this.mouse && e.pointerType === 'mouse') this.mouse = [x, y];
       const s = this.stick; if (s && s.id === e.pointerId) { let dx = x - s.x, dy = y - s.y; const l = Math.hypot(dx, dy), R = this.R; if (l > R * 1.5) { s.x += dx * (1 - R * 1.5 / l); s.y += dy * (1 - R * 1.5 / l); base.style.left = s.x + 'px'; base.style.top = s.y + 'px'; } const k = Math.min(1, R / (l || 1)); s.dx = dx * k / R; s.dy = -dy * k / R; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; }
-      const p = this.pad; if (p && p.id === e.pointerId) { const dx = x - p.x, dy = y - p.y; if (Math.hypot(dx, dy) > 26) { const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; if (act.trick(FLICK[k])) p.used = true; p.x = x; p.y = y; } }
+      const p = this.pad; if (p && p.id === e.pointerId) { const dx = x - p.x, dy = y - p.y; if (Math.hypot(dx, dy) > 26) { const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; if (act.trick(FLICK[k], !p.used)) p.used = true; p.x = x; p.y = y; } }
     });
     const up = e => { if (e.pointerType === 'mouse') this.mouse = null; if (this.stick?.id === e.pointerId) this.rest(); const p = this.pad; if (p?.id === e.pointerId) { if (!p.used && !p.hopped && performance.now() - p.t < 260) act.trick(FLICK.tap); this.pad = null; } }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, up); canvas.addEventListener('contextmenu', e => e.preventDefault());
     $('boost').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act.boost(); });
