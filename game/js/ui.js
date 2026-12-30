@@ -1,5 +1,5 @@
 // Everything drawn over the city: riding display, map, menus and results.
-import { HERE, MAPS } from './maps.js';
+import { HERE, MAPS, isOpen } from './maps.js';
 import { Chart, ground } from './chart.js';
 import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
 import { QUALITY } from './view.js';
@@ -55,8 +55,8 @@ export class UI {
   }
   // Choosing where to ride
   travel() {
-    const a = this.app, g = a.game, box = el('div', undefined, 'towns'); for (const m of MAPS) { const open = g.save.cred >= m.need, here = m === HERE, b = el('button'), i = new Image(); i.src = `maps/${m.id}.jpg`; i.alt = ''; b.append(i, el('b', m.name), el('span', m.text), el('em', here ? 'You are here' : open ? 'Ride here' : `Opens at ${num(m.need)} cred`)); b.disabled = !open; if (here) b.setAttribute('aria-current', 'true'); b.onclick = () => { a.sound.play('tap'); if (here) g.demo ? a.play() : a.resume(); else a.travel(m); }; box.append(b); }
-    this.sheet('Where to ride', MAPS.some(m => g.save.cred < m.need) ? `You have ${num(g.save.cred)} cred. Earn more to open new maps.` : null, box, this.row(['Back', () => this.back()]));
+    const a = this.app, g = a.game, box = el('div', undefined, 'towns'); for (const m of MAPS) { const open = isOpen(m, g.save.cred), here = m === HERE, b = el('button'), i = new Image(); i.src = `maps/${m.id}.jpg`; i.alt = ''; b.append(i, el('b', m.name), el('span', m.text), el('em', here ? 'You are here' : open ? 'Ride here' : `Opens at ${num(m.need)} cred`)); b.disabled = !open; if (here) b.setAttribute('aria-current', 'true'); b.onclick = () => { a.sound.play('tap'); if (here) g.demo ? a.play() : a.resume(); else a.travel(m); }; box.append(b); }
+    this.sheet('Where to ride', MAPS.some(m => !isOpen(m, g.save.cred)) ? `You have ${num(g.save.cred)} cred. Earn more to open new maps.` : null, box, this.row(['Back', () => this.back()]));
   }
 
   /* ---------- sheets ---------- */
@@ -66,8 +66,8 @@ export class UI {
   back() { const a = this.app; a.game.demo ? a.title() : this.pause(); }
   garage(look = this.app.game.save.kit) { // look: the bike on the stand, which can be one that is still locked
     const g = this.app.game, room = this.app.view.room, first = document.body.dataset.screen !== 'garage'; this.look = look; if (first) room.open();
-    $('kits').replaceChildren(...KITS.map((q, i) => { const b = el('button'), s = el('i'), open = g.save.cred >= q.need; for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } b.append(s, el('b', q.name), el('small', g.save.kit === i ? 'Riding' : open ? 'Yours' : `${num(q.need)} cred`)); b.setAttribute('aria-pressed', look === i); if (!open) b.className = 'shut'; b.onclick = () => { if (open) { g.save.kit = i; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); this.garage(i); }; return b; }));
-    const q = KITS[look], more = q.need - g.save.cred; $('kName').textContent = q.name; $('kText').textContent = `${more > 0 ? `Opens at ${num(q.need)} cred.` : 'This is your bike.'} You have ${num(g.save.cred)}${more > 0 ? '' : ' cred'}.`; $('bRider').textContent = room.on ? 'Bike only' : 'Show rider'; if (first) $('kits').scrollTop = 0; this.screen('garage');
+    $('kits').replaceChildren(...KITS.map((q, i) => { const b = el('button'), s = el('i'), open = isOpen(q, g.save.cred); for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } b.append(s, el('b', q.name), el('small', g.save.kit === i ? 'Riding' : open ? 'Yours' : `${num(q.need)} cred`)); b.setAttribute('aria-pressed', look === i); if (!open) b.className = 'shut'; b.onclick = () => { if (open) { g.save.kit = i; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); this.garage(i); }; return b; }));
+    const q = KITS[look], open = isOpen(q, g.save.cred); $('kName').textContent = q.name; $('kText').textContent = `${!open ? `Opens at ${num(q.need)} cred.` : 'This is your bike.'} You have ${num(g.save.cred)}${open ? ' cred' : ''}.`; $('bRider').textContent = room.on ? 'Bike only' : 'Show rider'; if (first) $('kits').scrollTop = 0; this.screen('garage');
   }
   // Drag the stand to turn it
   stand() {

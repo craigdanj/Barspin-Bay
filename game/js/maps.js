@@ -6,5 +6,9 @@ export const MAPS = [
   { id: 'tailwhip', name: 'Tailwhip Town', need: 2500, text: 'A steel town of mega ramps, rooftops, a loop and a quarry.' },
   { id: 'mischief', name: 'Mischief Mountain', need: 0, text: 'Forest trails, canyon gaps and jumps past three waterfalls.' }
 ];
+// While testing, every map and bike is open. Set this to false to earn them with cred again.
+export const ALL_OPEN = true;
+export const isOpen = (thing, cred) => ALL_OPEN || cred >= thing.need;
+
 const want = globalThis.process?.env?.MAP ?? SAVED?.map;
 export const HERE = MAPS.find(m => m.id === want) ?? MAPS[0], MAP = HERE.id;
