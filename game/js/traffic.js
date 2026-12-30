@@ -18,11 +18,11 @@ export class Traffic {
     if (c.turn) { const t = c.turn, u = c.s / t.len, k = 1 - u; c.x = k * k * t.p[0] + 2 * k * u * t.q[0] + u * u * t.r[0]; c.z = k * k * t.p[1] + 2 * k * u * t.q[1] + u * u * t.r[1]; const dx = 2 * k * (t.q[0] - t.p[0]) + 2 * u * (t.r[0] - t.q[0]), dz = 2 * k * (t.q[1] - t.p[1]) + 2 * u * (t.r[1] - t.q[1]), l = Math.hypot(dx, dz) || 1; c.dx = dx / l; c.dz = dz / l; }
     else { const l = c.l; c.x = l.x0 + l.dx * c.s; c.z = l.z0 + l.dz * c.s; c.dx = l.dx; c.dz = l.dz; }
   }
-  // riders: anyone cars should brake for
+  // riders: anyone cars should brake for. A slow bike already beside the car is no reason to wait, or the two could block each other for good.
   step(dt, riders) {
     for (const c of this.cars) {
       let top = 7.5;
-      for (const r of riders) if (r.y < 2) { const dx = r.x + Math.sin(r.yaw) * r.v * .5 - c.x, dz = r.z + Math.cos(r.yaw) * r.v * .5 - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 11 && Math.abs(dx * c.dz - dz * c.dx) < 3) top = 0; }
+      for (const r of riders) if (r.y < 2) { const ex = r.x - c.x, ez = r.z - c.z; if (r.v < 3 && ex * c.dx + ez * c.dz < 3 && Math.abs(ex * c.dz - ez * c.dx) > 1.3) continue; const dx = r.x + Math.sin(r.yaw) * r.v * .5 - c.x, dz = r.z + Math.cos(r.yaw) * r.v * .5 - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 11 && Math.abs(dx * c.dz - dz * c.dx) < 3) top = 0; }
       for (const o of this.cars) if (o !== c && (same(o, c) || c.turn && id(o.a) === id(c.b) && id(o.b) === id(c.n))) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.dx + dz * c.dz; if (f > 0 && f < 8.5 && Math.abs(dx * c.dz - dz * c.dx) < 1.6 && o.dx * c.dx + o.dz * c.dz > -.3) top = Math.min(top, f < 6.6 ? 0 : o.v); }
       if (!c.turn && c.s > c.l.len - 7) { // ask for the crossing, stop at the line until it is ours
         const k = id(c.b); if (!c.n) { const o = next(c.b, c.a); c.n = o[Math.floor(this.R() * o.length)] ?? c.a; }
