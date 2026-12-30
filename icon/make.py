@@ -3,9 +3,9 @@
 import base64, os, struct, subprocess, zlib
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 PHOTO = 'data:image/png;base64,' + base64.b64encode(open('icon/icon.png', 'rb').read()).decode()
-SIDE, JOIN = 2000, 100  # the picture's size, and a line of clear sky just inside its gold frame
-# What Android shows: the rider and ramp, without the frame, which a round icon would cut through
-CX, CY, SHOWN = 1077, 757, 1344
+SIDE = 1896  # the picture's size
+# What Android shows: closer in on the rider and ramp, so they still read in a round icon
+CX, CY, SHOWN = 1027, 699, 1376
 
 def save(path, body, size, box):
     os.makedirs('.build/icon', exist_ok=True); tmp = '.build/icon/' + os.path.basename(path).replace('.png', '.svg')
@@ -35,7 +35,8 @@ def opaque(path):  # rewrites a PNG without its transparency, which the App Stor
 photo = f'<image id="photo" href="{PHOTO}" width="{SIDE}" height="{SIDE}"/>'
 save('ios/BarspinBay/Assets.xcassets/AppIcon.appiconset/icon.png', photo, 1024, f'0 0 {SIDE} {SIDE}')
 save('game/icon.png', photo, 128, f'0 0 {SIDE} {SIDE}')
-# Android keeps half as much again around the visible part, for its motion effects. Above the scene, that is a strip of sky stretched upwards.
-wide = SHOWN * 1.5
-taller = f'<rect x="-500" y="-500" width="3500" height="3500" fill="#2f87c4"/>{photo}<clipPath id="up"><rect x="-500" y="-900" width="3500" height="{900 + JOIN}"/></clipPath><g clip-path="url(#up)"><g transform="translate(0 {JOIN - JOIN * 20}) scale(1 20)"><use href="#photo"/></g></g>'
-save('android/res/drawable-nodpi/icon_photo.png', taller, 432, f'{CX - wide / 2} {CY - wide / 2} {wide} {wide}')
+# Android keeps half as much again around the visible part, for its motion effects. Past the picture's edges, its last strip is stretched out.
+wide, a, b = SHOWN * 1.5, SIDE - 40, 40
+right = f'<clipPath id="right"><rect x="{a}" y="0" width="900" height="{SIDE}"/></clipPath><g clip-path="url(#right)"><use href="#photo" transform="translate({a - a * 20} 0) scale(20 1)"/></g>'
+above = f'<clipPath id="above"><rect x="-500" y="-900" width="3500" height="{900 + b}"/></clipPath><g clip-path="url(#above)"><g transform="translate(0 {b - b * 20}) scale(1 20)"><use href="#photo"/></g></g>'
+save('android/res/drawable-nodpi/icon_photo.png', '<rect x="-500" y="-500" width="3500" height="3500" fill="#6fb7d8"/>' + photo + right + above, 432, f'{CX - wide / 2} {CY - wide / 2} {wide} {wide}')
