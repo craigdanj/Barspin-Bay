@@ -206,7 +206,7 @@ public final class GameActivity extends Activity {
         }
 
         private String type(String path) {
-            return path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/plain";
+            return path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : path.endsWith(".jpg") ? "image/jpeg" : "text/plain";
         }
 
         @Override

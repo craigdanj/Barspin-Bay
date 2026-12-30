@@ -1,7 +1,7 @@
 // The rules: scoring, jobs, races, finding things and saving. No graphics or sound here; it only reports what happened.
 import { Ride, TRICKS } from './ride.js';
 import { ROUTES, FIRST } from './routes.js';
-import { MAP } from './maps.js';
+import { MAP, MAPS } from './maps.js';
 import { SPOTS, GAPS, JOBS, TOKENS, KITS, placeTokens } from './content.js';
 import { LAND, inWater } from './surface.js';
 import { Traffic, People } from './traffic.js';
@@ -22,7 +22,7 @@ export class Game {
   get night() { return nightAt(this.save.tod) > .5; }
   get rainy() { const c = this.save.set.clock; return c === 'night' ? 1 : c === 'clear' ? 0 : this.save.rain; }
   get won() { return JOBS.filter(j => (this.save.jobs[j.id] || 0) >= .5).length; }
-  earn(n) { const before = KITS.filter(k => this.save.cred >= k.need).length; this.save.cred += n; if (KITS.filter(k => this.save.cred >= k.need).length > before) this.tell('kit', KITS[before]); }
+  earn(n) { const before = KITS.filter(k => this.save.cred >= k.need).length; const maps = MAPS.filter(m => this.save.cred >= m.need).length; this.save.cred += n; const more = MAPS.filter(m => this.save.cred >= m.need); if (more.length > maps) this.tell('map', more.at(-1)); if (KITS.filter(k => this.save.cred >= k.need).length > before) this.tell('kit', KITS[before]); }
   start() { this.demo = this.hero.demo = false; this.hero.put(...LAND.start, 0); this.hero.boost = 1; this.combo = null; this.score = 0; }
   canStart(j) { return (!j.when || (j.when === 'night') === this.night) && this.won >= (j.need || 0); }
 

@@ -7,7 +7,7 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { LAND } from './surface.js';
 import { HERE } from './maps.js';
-import { SAVED, native, post, keep, move } from './store.js';
+import { SAVED, MOVED, native, post, keep, move } from './store.js';
 
 const $ = id => document.getElementById(id), host = window.BMXHost;
 if (!native && location.protocol.startsWith('http')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&display=swap'; document.head.append(l); }
@@ -25,6 +25,7 @@ const app = {
   apply() { const S = app.game.save.set; sound.mute(!S.sound); view.zoom = [31, 38, 48][S.cam]; const q = S.quality === 'auto' ? 'high' : S.quality; if (app.q !== S.quality) { app.q = S.quality; view.quality(q); perf.reset(q); } },
   set(mode, screen) { app.mode = mode; app.paused = mode !== 'play' && mode !== 'title'; input.live = mode === 'play'; input.clear(); if (screen) ui.screen(screen); },
   play() { app.game.start(); view.look.set(LAND.start[0], app.game.hero.y, LAND.start[1]); app.set('play', 'play'); lesson(); }, resume() { if (app.game.demo) return app.title(); app.set('play', 'play'); }, pause() { if (app.mode === 'play') { app.set('pause'); ui.pause(); app.store(); } else if (app.mode !== 'title') app.resume(); }, openMap() { if (app.game.demo) return; app.set('map', 'map'); ui.pick = null; ui.card(); ui.chart.open(app.game.hero); },
+  travel(m) { app.game.quit(); app.set('travel', 'load'); $('load').textContent = `Building ${m.name}…`; app.game.save.map = m.id; setTimeout(() => move(app.game.save), 60); },
   title() { const g = app.game; g.quit(); g.demo = g.hero.demo = true; g.combo = null; g.way = null; ui.combo(null); ui.offer(null); g.hero.snap(); app.set('title', 'title'); ui.titleStat(g); app.store(); },
   go() { const g = app.game, j = g.offer; if (app.mode !== 'play' || !j) return; if (g.canStart(j)) { g.begin(j); ui.offer(null); } else if (g.won >= (j.need || 0)) { g.skip = j.when === 'night' ? 20.6 : 7.5; g.save.set.clock = 'moving'; } }
 };
@@ -41,7 +42,7 @@ const tell = (k, e) => {
   const g = app.game, h = g?.hero; if (!g) return; const demo = g.demo; if (!demo) { sound.play(k, e); app.buzz(k); }
   if (k === 'land') { view.puff(h.x, h.y, h.z, 7, 2.2, .26); learned('trick', e.tricks.length); } else if (k === 'splash') { view.puff(h.x, 0, h.z, 18, 5, .3); if (!demo) ui.pop('Splash', 'Back on dry land in a second'); } else if (k === 'crash') { view.puff(h.x, h.y, h.z, 9, 2.4, .24); if (!demo) ui.pop(e.why === 'trick' ? 'Landed too early' : 'Crash', e.why === 'trick' ? 'Finish the trick before the wheels touch' : ''); }
   if (k === 'vent') view.puff(h.x, h.y, h.z, 14, 4, .3); if (demo) return;
-  if (k === 'combo') ui.combo(e); else if (k === 'bank') { ui.combo(null); ui.pop(num(e.total), e.names.slice(-3).join(' + ')); } else if (k === 'lost') ui.combo(null); else if (k === 'gap') ui.pop(e.gap.name, 'New gap, 100 cred'); else if (k === 'token') ui.pop(`${e.n} of ${e.of}`, 'Token, 10 cred'); else if (k === 'spot') ui.pop(e.spot.name, 'New place, 20 cred'); else if (k === 'kit') setTimeout(() => ui.pop(e.name, 'New bike in the garage'), 2100);
+  if (k === 'combo') ui.combo(e); else if (k === 'bank') { ui.combo(null); ui.pop(num(e.total), e.names.slice(-3).join(' + ')); } else if (k === 'lost') ui.combo(null); else if (k === 'gap') ui.pop(e.gap.name, 'New gap, 100 cred'); else if (k === 'token') ui.pop(`${e.n} of ${e.of}`, 'Token, 10 cred'); else if (k === 'spot') ui.pop(e.spot.name, 'New place, 20 cred'); else if (k === 'kit') setTimeout(() => ui.pop(e.name, 'New bike in the garage'), 2100); else if (k === 'map') setTimeout(() => ui.pop(e.name, 'New map open. Pause to ride there'), 4300);
   else if (k === 'offer') ui.offer(e, g); else if (k === 'begin') { ui.combo(null); ui.unhint(); } else if (k === 'count') ui.count(e); else if (k === 'lap') ui.pop(`Lap ${e.n}`, `of ${e.of}`); else if (k === 'result') { if (!e.quit) { app.set('result'); ui.result(e); } } else if (k === 'save') app.store(); else if (k === 'hop') learned('hop', 1); else if (k === 'arrive') ui.unhint();
 };
 const num = n => Math.round(n).toLocaleString('en');
@@ -65,4 +66,4 @@ window.bmxBack = () => { if (app.mode === 'play') app.pause(); else if (app.mode
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bmxLeave(); sound.c?.suspend(); } else sound.c?.resume(); });
 // For checking from the console: run(seconds) advances the game, bench(n) times full frames including the graphics chip.
 window.bmx = { app, view, input, ui, tick, run(sec, inp, until) { const r = input.read; if (inp) input.read = () => typeof inp === 'function' ? inp(app.game.hero) : inp; for (let t = 0; t < sec; t += 1 / 60) { tick(1 / 60, false); if (until?.(app.game)) break; } input.read = r; tick(0); }, bench(n = 60) { const gl = view.r.getContext(), b = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } return +((performance.now() - t) / n).toFixed(2); }, at(x, z, tod, yaw = 0) { const g = app.game; g.hero.put(x, z, yaw, 0); if (tod !== undefined) g.save.tod = tod; view.look.set(x, g.hero.y, z); tick(1 / 60); tick(1 / 60); } };
-view.look.set(app.game.hero.x, 0, app.game.hero.z); tick(1 / 60); app.title(); post({ ready: true }); requestAnimationFrame(t => { last = t; frame(t); });
+view.look.set(app.game.hero.x, 0, app.game.hero.z); tick(1 / 60); app.title(); if (MOVED) app.play(); post({ ready: true }); requestAnimationFrame(t => { last = t; frame(t); });

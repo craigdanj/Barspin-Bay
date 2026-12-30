@@ -31,7 +31,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// Hands the game's own files to the web view. Nothing is ever fetched from the network.
 final class GameFiles: NSObject, WKURLSchemeHandler {
     private let root = Bundle.main.bundleURL.appendingPathComponent("game").standardizedFileURL
-    private let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png", "txt": "text/plain"]
+    private let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png", "jpg": "image/jpeg", "txt": "text/plain"]
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return }

@@ -1,5 +1,5 @@
 // Everything drawn over the city: riding display, map, menus and results.
-import { HERE } from './maps.js';
+import { HERE, MAPS } from './maps.js';
 import { Chart, ground } from './chart.js';
 import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
 import { QUALITY } from './view.js';
@@ -12,7 +12,7 @@ const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' };
 export class UI {
   constructor(app, city) {
     this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.saw = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
-    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bBack', () => app.resume()); on('bGo', () => app.go());
+    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bMaps', () => this.travel()); on('bBack', () => app.resume()); on('bGo', () => app.go());
     const m = this.chart = new Chart($('chart'), city.foot, p => { this.pick = p; if (p) app.sound.play('tap'); this.card(); }); on('bIn', () => m.zoom(1.5)); on('bOut', () => m.zoom(1 / 1.5)); on('bMe', () => { const h = app.game.hero; m.x = h.x; m.z = h.z; m.zoom(Math.max(1, 1.6 / m.s)); }); addEventListener('resize', () => { m.dirty = true; });
     for (const b of $('layers').children) b.onclick = () => { const k = b.dataset.k; m.show[k] = !m.show[k]; b.setAttribute('aria-pressed', m.show[k]); app.sound.play('tap'); if (this.pick?.kind === k) { this.pick = m.picked = null; this.card(); } m.dirty = true; };
   }
@@ -47,17 +47,22 @@ export class UI {
   card() {
     const c = $('card'), a = this.app, g = a.game, F = g.found, k = this.pick?.kind, i = this.pick?.i, act = (t, f, main) => { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { a.sound.play('tap'); f(); }; c.append(b); }; c.replaceChildren();
     const guide = (x, z, name) => { if (!g.job) act('Guide me there', () => { g.way = { x, z, name }; a.resume(); }, 1); };
-    if (!k) { c.append(el('h2', HERE.name), this.stats(g), el('p', 'Drag to look around. Tap a marker to see what it is.', 'tip')); return; }
+    if (!k) { c.append(el('h2', HERE.name), this.stats(g), el('p', 'Drag to look around. Tap a marker to see what it is.', 'tip')); if (!g.job && MAPS.length > 1) act('Change map', () => this.travel()); return; }
     if (k === 'jobs') { const j = JOBS[i], won = g.save.jobs[j.id] || 0, best = g.save.best[j.id]; c.append(el('h2', j.name), el('p', `${KIND[j.kind]}. ${j.text}`), el('p', g.canStart(j) ? won >= 1 ? 'Finished. Ride it again for a better result.' : `Pays up to ${Math.round(j.pay * (1 - won))} cred.` : this.shut(j, g))); if (best !== undefined) c.append(el('p', `Best: ${j.kind === 'jam' ? num(best) + ' points' : clock(best)}`)); guide(j.x, j.z, j.name); }
     if (k === 'gaps') { const q = GAPS[i], far = Math.round(Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1])); c.append(el('h2', q.name), el('p', `Gap, about ${far} m from take-off to landing.`), el('p', F.gaps.includes(i) ? 'You have landed this one.' : 'Land it to earn 100 cred.')); guide(q.s[0], q.s[1], q.name); }
     if (k === 'places') { const q = SPOTS[i]; c.append(el('h2', q.name), el('p', F.spots.includes(i) ? 'You have been here.' : 'You have not been here yet. Finding it earns 20 cred.')); guide(q.x, q.z, q.name); }
     if (k === 'tokens') { const q = TOKENS[i]; c.append(el('h2', 'Token'), el('p', q.y > 2 ? 'This one is up high. Picking it up earns 10 cred.' : 'Picking it up earns 10 cred.')); guide(q.x, q.z, 'Token'); }
   }
+  // Choosing where to ride
+  travel() {
+    const a = this.app, g = a.game, box = el('div', undefined, 'towns'); for (const m of MAPS) { const open = g.save.cred >= m.need, here = m === HERE, b = el('button'), i = new Image(); i.src = `maps/${m.id}.jpg`; i.alt = ''; b.append(i, el('b', m.name), el('span', m.text), el('em', here ? 'You are here' : open ? 'Ride here' : `Opens at ${num(m.need)} cred`)); b.disabled = !open; if (here) b.setAttribute('aria-current', 'true'); b.onclick = () => { a.sound.play('tap'); if (here) g.demo ? a.play() : a.resume(); else a.travel(m); }; box.append(b); }
+    this.sheet('Where to ride', MAPS.some(m => g.save.cred < m.need) ? `You have ${num(g.save.cred)} cred. Earn more to open new maps.` : null, box, this.row(['Back', () => this.back()]));
+  }
 
   /* ---------- sheets ---------- */
   sheet(title, text, ...kids) { const b = document.querySelector('#sheet .box'); b.replaceChildren(el('h2', title)); if (text) b.append(el('p', text)); b.append(...kids); b.scrollTop = 0; this.screen('sheet'); }
   row(...l) { const r = el('div', undefined, 'row'); for (const [t, f, main] of l) { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { this.app.sound.play('tap'); f(); }; r.append(b); } return r; }
-  pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()]]), ['Garage', () => this.garage()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
+  pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()], ['Change map', () => this.travel()]]), ['Garage', () => this.garage()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
   back() { const a = this.app; a.game.demo ? a.title() : this.pause(); }
   garage() {
     const g = this.app.game, k = el('div', undefined, 'kits'); KITS.forEach((q, i) => { const b = el('button'), s = el('i'); for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } const open = g.save.cred >= q.need; b.append(s, q.name); if (!open) b.append(el('small', `${num(q.need)} cred`)); b.disabled = !open; b.setAttribute('aria-pressed', g.save.kit === i); b.onclick = () => { g.save.kit = i; this.app.store(); this.app.sound.play('token'); this.garage(); }; k.append(b); });
