@@ -25,7 +25,7 @@ import { LAND, PADS, LOOPS } from './game/js/surface.js';
   for (const p of LOOPS) for (const v of [12, 17]) { const l = go(p.x - p.s * 4, p.z - p.c * 4, p.yaw, v, 4); if (!l.includes('loopEnd') || l.includes('crash')) fail(`loop at ${p.x},${p.z} at ${v}: ${l}`); }
   console.log(PADS.filter(p => !p.up).length, 'strips,', PADS.filter(p => p.up).length, 'vents,', LOOPS.length, 'loops'); }
 // The clock comes round again, and nights are a mix of rain and clear
-{ const w = new Game(null, () => {}); w.sim = () => {}; w.heroEvents = () => {}; w.traffic.step = w.people.step = () => {}; let dawns = 0, dark = 0, nights = '', was = w.night; for (let i = 0; i < 720 * 40 * 10; i++) { w.update(.1, null); const n = w.night; dark += n; if (n && !was) nights += w.wx > .5 ? 'R' : 'c'; if (!n && was) dawns++; was = n; }
+{ const w = new Game(null, () => {}); w.demo = false; w.sim = () => {}; w.heroEvents = () => {}; w.traffic.step = w.people.step = () => {}; let dawns = 0, dark = 0, nights = '', was = w.night; for (let i = 0; i < 720 * 40 * 10; i++) { w.update(.1, null); const n = w.night; dark += n; if (n && !was) nights += w.wx > .5 ? 'R' : 'c'; if (!n && was) dawns++; was = n; }
   console.log(`40 days: ${dawns} dawns, nights ${nights}, ${(dark / 10 / 40 / 60).toFixed(1)} min of dark in each 12 min day`); if (dawns < 39 || /RRR|ccc/.test(nights) || !/R/.test(nights) || !/c/.test(nights)) fail('weather or clock is stuck'); }
 const again = new Game(JSON.parse(JSON.stringify(g.save)), () => {}); if (again.save.cred !== g.save.cred || again.won !== g.won) fail('save lost something'); console.log('cred', g.save.cred, 'kits', KITS.filter(k => g.save.cred >= k.need).length);
 console.log(bad ? `${bad} problems` : 'All good'); process.exit(bad ? 1 : 0);

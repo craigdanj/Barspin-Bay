@@ -19,7 +19,10 @@ export class Game {
     this.rivals = LAND.rivals.map(([k, f], i) => { const r = new Ride(ROUTES[k], Math.round(ROUTES[k].length * f)); r.demo = true; r.home = k; r.k = .9 + i * .02; return r; });
     this.traffic = new Traffic(); this.people = new People(); this.job = null; this.phase = 'free'; this.combo = null; this.score = 0; this.way = null; this.offer = null; this.acc = 0; this.tn = 0; this.skip = 0; this.age = this.bumpT = 0; this.wx = this.rainy;
   }
-  get night() { return nightAt(this.save.tod) > .5; }
+  // The title screen is always sunny. The rider's own clock and weather wait until they ride
+  get tod() { return this.demo ? 15 : this.save.tod; }
+  get wet() { return this.demo ? 0 : this.wx; }
+  get night() { return nightAt(this.tod) > .5; }
   get rainy() { const c = this.save.set.clock; return c === 'night' ? 1 : c === 'clear' ? 0 : this.save.rain; }
   get won() { return JOBS.filter(j => (this.save.jobs[j.id] || 0) >= .5).length; }
   earn(n) { const before = KITS.filter(k => this.save.cred >= k.need).length; const maps = MAPS.filter(m => this.save.cred >= m.need).length; this.save.cred += n; const more = MAPS.filter(m => this.save.cred >= m.need); if (more.length > maps) this.tell('map', more.at(-1)); if (KITS.filter(k => this.save.cred >= k.need).length > before) this.tell('kit', KITS[before]); }
@@ -83,7 +86,7 @@ export class Game {
   forecast() { const S = this.save, r = S.run >= 2 ? 1 - S.rain : Math.random() < .5 ? 1 : 0; S.run = r === S.rain ? S.run + 1 : 1; S.rain = r; }
   update(dt, inp) {
     const h = this.hero, S = this.save, F = this.found; this.age += dt; this.acc += dt; while (this.acc >= 1 / 120) { this.sim(1 / 120, inp); this.acc -= 1 / 120; }
-    const was = S.tod; if (this.skip) { S.tod += dt * 3.2; if (Math.abs(((S.tod - this.skip + 36) % 24) - 12) < .1) this.skip = 0; } else if (S.set.clock === 'moving' || this.demo) S.tod += dt * SPEED; else { const want = S.set.clock === 'day' ? 16.5 : 22, d = ((want - S.tod + 36) % 24) - 12; if (Math.abs(d) > .1) S.tod += Math.min(3.2 * dt, 1) * (d > -2 && d < 0 ? -1 : 1); } S.tod = (S.tod % 24 + 24) % 24;
+    const was = S.tod; if (this.demo) this.skip = 0; else if (this.skip) { S.tod += dt * 3.2; if (Math.abs(((S.tod - this.skip + 36) % 24) - 12) < .1) this.skip = 0; } else if (S.set.clock === 'moving') S.tod += dt * SPEED; else { const want = S.set.clock === 'day' ? 16.5 : 22, d = ((want - S.tod + 36) % 24) - 12; if (Math.abs(d) > .1) S.tod += Math.min(3.2 * dt, 1) * (d > -2 && d < 0 ? -1 : 1); } S.tod = (S.tod % 24 + 24) % 24;
     if (was < 12 && S.tod >= 12 && S.tod < 14) this.forecast(); this.wx += Math.max(-dt * .4, Math.min(dt * .4, this.rainy - this.wx));
     this.heroEvents(); this.traffic.step(dt, [h, ...this.rivals]); this.people.step(dt, h); for (const p of this.people.list) if (p.fresh) { p.fresh = false; this.tell('dodge', p); }
     if (h.y < 1.2 && !this.demo && !h.down) for (const c of this.traffic.cars) { const ex = h.x - c.x, ez = h.z - c.z, f = ex * c.dx + ez * c.dz, s = ex * c.dz - ez * c.dx; if (Math.abs(f) < 2.7 && Math.abs(s) < 1.3 && !h.air) { const side = Math.sign(s) || 1; if (h.v > 9) { h.v = 2; h.crash('car'); } else if (this.age > this.bumpT) { this.bumpT = this.age + .6; this.tell('bump'); } h.x = c.x + c.dx * f + c.dz * side * 1.4; h.z = c.z + c.dz * f - c.dx * side * 1.4; h.v *= .6; } }
