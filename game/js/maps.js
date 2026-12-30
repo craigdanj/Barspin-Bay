@@ -2,7 +2,8 @@
 import { SAVED } from './store.js';
 
 export const MAPS = [
-  { id: 'bay', name: 'Barspin Bay', need: 0, text: 'An island city with a lake, rooftops and a harbour.' }
+  { id: 'bay', name: 'Barspin Bay', need: 0, text: 'An island city with a lake, rooftops and a harbour.' },
+  { id: 'tailwhip', name: 'Tailwhip Town', need: 2500, text: 'A steel town of mega ramps, rooftops, a loop and a quarry.' }
 ];
 const want = globalThis.process?.env?.MAP ?? SAVED?.map;
 export const HERE = MAPS.find(m => m.id === want) ?? MAPS[0], MAP = HERE.id;
