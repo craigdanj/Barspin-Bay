@@ -1,8 +1,9 @@
 // The rules: scoring, jobs, races, finding things and saving. No graphics or sound here; it only reports what happened.
 import { Ride, TRICKS } from './ride.js';
-import { ROUTES } from './routes.js';
+import { ROUTES, FIRST } from './routes.js';
+import { MAP } from './maps.js';
 import { SPOTS, GAPS, JOBS, TOKENS, KITS, placeTokens } from './content.js';
-import { inWater } from './surface.js';
+import { LAND, inWater } from './surface.js';
 import { Traffic, People } from './traffic.js';
 import { nightAt, SPEED } from './sky.js';
 
@@ -11,16 +12,18 @@ const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
 
 export class Game {
   constructor(save, tell) {
-    const f = fresh(); this.save = { ...f, ...save, set: { ...f.set, ...save?.set } }; this.tell = tell; placeTokens();
-    this.hero = new Ride(ROUTES.rooftop, ROUTES.rooftop.length - 24); this.hero.demo = true; this.demo = true;
-    this.rivals = [['rooftop', .36], ['track', .2], ['rooftop', .72]].map(([k, f], i) => { const r = new Ride(ROUTES[k], Math.round(ROUTES[k].length * f)); r.demo = true; r.home = k; r.k = .9 + i * .02; return r; });
+    const f = fresh(); this.save = { ...f, ...save, set: { ...f.set, ...save?.set } }; this.save.map = MAP;
+    // What has been found on this map. Barspin Bay's lists sit in the save itself, where they were before there were other maps.
+    this.found = MAP === 'bay' ? this.save : ((this.save.maps ??= {})[MAP] ??= { gaps: [], spots: [], tokens: [] }); this.tell = tell; placeTokens();
+    this.hero = new Ride(FIRST, FIRST.length - LAND.demo); this.hero.demo = true; this.demo = true;
+    this.rivals = LAND.rivals.map(([k, f], i) => { const r = new Ride(ROUTES[k], Math.round(ROUTES[k].length * f)); r.demo = true; r.home = k; r.k = .9 + i * .02; return r; });
     this.traffic = new Traffic(); this.people = new People(); this.job = null; this.phase = 'free'; this.combo = null; this.score = 0; this.way = null; this.offer = null; this.acc = 0; this.tn = 0; this.skip = 0; this.wx = this.rainy;
   }
   get night() { return nightAt(this.save.tod) > .5; }
   get rainy() { const c = this.save.set.clock; return c === 'night' ? 1 : c === 'clear' ? 0 : this.save.rain; }
   get won() { return JOBS.filter(j => (this.save.jobs[j.id] || 0) >= .5).length; }
   earn(n) { const before = KITS.filter(k => this.save.cred >= k.need).length; this.save.cred += n; if (KITS.filter(k => this.save.cred >= k.need).length > before) this.tell('kit', KITS[before]); }
-  start() { this.demo = this.hero.demo = false; this.hero.put(0, 57, Math.PI, 0); this.hero.boost = 1; this.combo = null; this.score = 0; }
+  start() { this.demo = this.hero.demo = false; this.hero.put(...LAND.start, 0); this.hero.boost = 1; this.combo = null; this.score = 0; }
   canStart(j) { return (!j.when || (j.when === 'night') === this.night) && this.won >= (j.need || 0); }
 
   /* ---------- jobs ---------- */
@@ -56,7 +59,7 @@ export class Game {
       if (e.t === 'land') {
         const names = e.tricks.map(t => t.name), big = e.d > 8; let pts = this.tricks(e.tricks) + (e.d > 5 ? e.d * 8 : 0), more = names.length + (big ? 1 : 0); h.boost = Math.min(3, h.boost + names.length * .3 + (big ? .25 : 0));
         const g = GAPS.findIndex(g => Math.hypot(e.from[0] - g.a[0], e.from[1] - g.a[1]) < g.a[2] && Math.hypot(e.to[0] - g.b[0], e.to[1] - g.b[1]) < g.b[2]);
-        if (g >= 0) { const gap = GAPS[g]; pts += 150; more++; names.push(gap.name); if (!this.save.gaps.includes(g)) { this.save.gaps.push(g); this.earn(100); h.boost = Math.min(3, h.boost + 1); this.tell('gap', { gap, n: this.save.gaps.length }); this.tell('save'); } }
+        if (g >= 0) { const gap = GAPS[g]; pts += 150; more++; names.push(gap.name); if (!this.found.gaps.includes(g)) { this.found.gaps.push(g); this.earn(100); h.boost = Math.min(3, h.boost + 1); this.tell('gap', { gap, n: this.found.gaps.length }); this.tell('save'); } }
         if (names.length || big) { if (!names.length) names.push('Big air'); if (this.inZone()) this.chain(names, pts, more); }
       } else if (e.t === 'grind') { if (this.inZone()) this.chain([...e.tricks.map(t => t.name), 'Grind'], this.tricks(e.tricks) + 60, 1 + e.tricks.length); }
       else if (e.t === 'grindEnd') { h.boost = Math.min(3, h.boost + e.d * .04); if (this.combo) { this.combo.pts += e.d * 14; this.tell('combo', this.combo); } }
@@ -77,7 +80,7 @@ export class Game {
   // At noon the coming night is settled: rain or clear, and never the same more than twice running
   forecast() { const S = this.save, r = S.run >= 2 ? 1 - S.rain : Math.random() < .5 ? 1 : 0; S.run = r === S.rain ? S.run + 1 : 1; S.rain = r; }
   update(dt, inp) {
-    const h = this.hero, S = this.save; this.acc += dt; while (this.acc >= 1 / 120) { this.sim(1 / 120, inp); this.acc -= 1 / 120; }
+    const h = this.hero, S = this.save, F = this.found; this.acc += dt; while (this.acc >= 1 / 120) { this.sim(1 / 120, inp); this.acc -= 1 / 120; }
     const was = S.tod; if (this.skip) { S.tod += dt * 3.2; if (Math.abs(((S.tod - this.skip + 36) % 24) - 12) < .1) this.skip = 0; } else if (S.set.clock === 'moving' || this.demo) S.tod += dt * SPEED; else { const want = S.set.clock === 'day' ? 16.5 : 22, d = ((want - S.tod + 36) % 24) - 12; if (Math.abs(d) > .1) S.tod += Math.min(3.2 * dt, 1) * (d > -2 && d < 0 ? -1 : 1); } S.tod = (S.tod % 24 + 24) % 24;
     if (was < 12 && S.tod >= 12 && S.tod < 14) this.forecast(); this.wx += Math.max(-dt * .4, Math.min(dt * .4, this.rainy - this.wx));
     this.heroEvents(); this.traffic.step(dt, [h, ...this.rivals]); this.people.step(dt, h); for (const p of this.people.list) if (p.fresh) { p.fresh = false; this.tell('dodge', p); }
@@ -85,8 +88,8 @@ export class Game {
     if (this.demo) return;
     if (this.combo && !h.air && !h.grind) { this.combo.t -= dt; if (this.combo.t <= 0) this.bank(); }
 
-    TOKENS.forEach((t, i) => { if (!t.got && !S.tokens.includes(i) && near(h, t.x, t.z, 2) && Math.abs(h.y + 1 - t.y) < 2.2) { S.tokens.push(i); this.earn(10); h.boost = Math.min(3, h.boost + .34); this.tell('token', { n: S.tokens.length, of: TOKENS.length, t }); this.tell('save'); } });
-    SPOTS.forEach((s, i) => { if (!S.spots.includes(i) && near(h, s.x, s.z, 15)) { S.spots.push(i); this.earn(20); this.tell('spot', { spot: s, n: S.spots.length, of: SPOTS.length }); this.tell('save'); } });
+    TOKENS.forEach((t, i) => { if (!t.got && !F.tokens.includes(i) && near(h, t.x, t.z, 2) && Math.abs(h.y + 1 - t.y) < 2.2) { F.tokens.push(i); this.earn(10); h.boost = Math.min(3, h.boost + .34); this.tell('token', { n: F.tokens.length, of: TOKENS.length, t }); this.tell('save'); } });
+    SPOTS.forEach((s, i) => { if (!F.spots.includes(i) && near(h, s.x, s.z, 15)) { F.spots.push(i); this.earn(20); this.tell('spot', { spot: s, n: F.spots.length, of: SPOTS.length }); this.tell('save'); } });
     if (this.way && near(h, this.way.x, this.way.z, 5)) { this.way = null; this.tell('arrive'); }
 
     const j = this.job;

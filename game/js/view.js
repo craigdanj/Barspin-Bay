@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Geo, M, T } from './geo.js';
 import { carGeo } from './kit.js';
-import { heightAt, inWater } from './surface.js';
+import { LAND, heightAt, inWater } from './surface.js';
 import { shared as U, material, WORLD, quadVert, brightFrag, blurFrag, finishFrag } from './shader.js';
 import { skyAt } from './sky.js';
 import { RiderModel } from './rider.js';
@@ -18,7 +18,7 @@ export class View {
     const gl = r.getContext(), half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType; this.maxAA = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, half ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) || []));
     this.scene = new THREE.Scene(); this.mCity = material(1); this.mAct = material(0); this.water = new THREE.Group(); this.scene.add(this.water); this.puffs = []; this.trail = []; this.clock = 0; this.zoom = 38; this.dist = 38; this.over = 0; this.fade = 1; this.boostK = 0; this.look = new THREE.Vector3(); this.focus = new THREE.Vector3(); this.W = this.H = 0;
     for (const g of city.ground.chunks(48)) this.put(g, this.mCity, false); for (const g of city.solid.chunks(48)) this.put(g, this.mCity, true); for (const g of city.water.chunks(96)) this.put(g, this.mCity, false, this.water);
-    this.plant(city.trees); this.maps(city); this.actors(); this.passes();
+    this.plant(city.trees); this.maps(city); this.actors(city); this.passes();
     this.cam = new THREE.PerspectiveCamera(28, 1, 10, 300); this.rcam = new THREE.PerspectiveCamera(); const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 1.6; this.scene.add(s, s.target);
     this.quality('high');
   }
@@ -45,10 +45,10 @@ export class View {
     for (const l of city.lights) { const x = (l.x / WORLD + .5) * S, y = (l.z / WORLD + .5) * S, r = l.r * 4.9, q = g.createRadialGradient(x, y, 0, x, y, r), f = k => `rgba(${l.c.join()},${k * l.i})`; q.addColorStop(0, f(.72)); q.addColorStop(.25, f(.5)); q.addColorStop(.6, f(.17)); q.addColorStop(1, f(0)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
     const lt = new THREE.CanvasTexture(c); lt.flipY = false; lt.generateMipmaps = false; lt.minFilter = THREE.LinearFilter; lt.colorSpace = THREE.NoColorSpace; U.uLM.value = lt;
   }
-  actors() {
+  actors(city) {
     this.hero = new RiderModel(this.mAct); this.scene.add(this.hero.root); this.riders = [[M.jersey2, M.accC], [M.jersey3, M.accB], [M.jersey4, M.trim]].map(([jersey, frame]) => { const m = new RiderModel(this.mCity, { jersey, frame, helmet: M.trim, pants: M.black }); this.scene.add(m.root); return m; });
-    const cars = [M.carA, M.taxi, M.carB, M.carC].flatMap(m => [0, 1].map(van => { const g = new Geo(); carGeo(g, m, 0, 0, 0, 0, van && m !== M.taxi); return g.build(); })); this.carM = Array.from({ length: 26 }, (_, i) => this.put(cars[i * 5 % 8], this.mCity, true));
-    const ped = Array.from({ length: 6 }, (_, i) => { const g = new Geo(), top = [M.pedA, M.pedB, M.pedC, M.accB, M.accA, M.trim][i], bot = [M.black, M.pedB, M.accC][i % 3]; for (const s of [1, -1]) { const at = g.f.length; g.cyl(-.11 * s, 0, 0, .09, .11, .85, bot, { seg: 6, type: T.leg, seed: i * .37 }); for (let k = at; k < g.f.length; k += 4) g.f[k] = s; } g.cyl(0, .8, 0, .2, .25, .68, top, { seg: 9 }); g.ball(0, 1.7, 0, .17, M.skin); g.ball(0, 1.77, -.03, .175, i % 3 ? M.black : top, { sy: .8 }); return g.build(); }); this.pedM = Array.from({ length: 72 }, (_, i) => { const m = this.put(ped[i % 6], this.mCity, true); m.scale.setScalar(1.25); return m; });
+    const cars = [M.carA, M.taxi, M.carB, M.carC].flatMap(m => [0, 1].map(van => { const g = new Geo(); carGeo(g, m, 0, 0, 0, 0, van && m !== M.taxi); return g.build(); })); this.carM = Array.from({ length: LAND.cars }, (_, i) => this.put(cars[i * 5 % 8], this.mCity, true));
+    const ped = Array.from({ length: 6 }, (_, i) => { const g = new Geo(), top = [M.pedA, M.pedB, M.pedC, M.accB, M.accA, M.trim][i], bot = [M.black, M.pedB, M.accC][i % 3]; for (const s of [1, -1]) { const at = g.f.length; g.cyl(-.11 * s, 0, 0, .09, .11, .85, bot, { seg: 6, type: T.leg, seed: i * .37 }); for (let k = at; k < g.f.length; k += 4) g.f[k] = s; } g.cyl(0, .8, 0, .2, .25, .68, top, { seg: 9 }); g.ball(0, 1.7, 0, .17, M.skin); g.ball(0, 1.77, -.03, .175, i % 3 ? M.black : top, { sy: .8 }); return g.build(); }); this.pedM = Array.from({ length: LAND.people }, (_, i) => { const m = this.put(ped[i % 6], this.mCity, true); m.scale.setScalar(1.25); return m; });
     // Reading aids: landing ring, goals, job rings, tokens, trail and dust
     const ring = (r0, r1, n = 36) => { const g = new Geo(); for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, P = (t, r) => [Math.cos(t) * r, 0, Math.sin(t) * r]; g.quad(P(a, r0), P(a, r1), P(b, r1), P(b, r0), M.ride, T.mark, 0, 1, 1, [0, 1, 0]); } return g; };
     this.land = this.put(ring(.78, 1).build(), this.mAct, false); this.goal = this.put(ring(3.5, 4.1).build(), this.mAct, false); this.goal2 = this.put(ring(2.4, 2.7).build(), this.mAct, false); const pin = new Geo(); pin.cyl(0, 0, 0, .02, .8, 1.4, M.ride, { seg: 4 }); this.pin = this.put(pin.build(), this.mAct, true);
@@ -85,13 +85,13 @@ export class View {
     game.traffic.cars.forEach((c, i) => { const m = this.carM[i]; m.position.set(c.x, 0, c.z); m.rotation.y = Math.atan2(c.dx, c.dz); }); [...game.traffic.cars].sort((a, b) => (a.x - h.x) ** 2 + (a.z - h.z) ** 2 - (b.x - h.x) ** 2 - (b.z - h.z) ** 2).slice(0, 6).forEach((c, i) => U.uCars.value[i].set(c.x, c.z, c.dx, c.dz));
     game.people.list.forEach((p, i) => { const m = this.pedM[i]; m.visible = Math.abs(p.x - h.x) < 90 && Math.abs(p.z - h.z) < 90; if (m.visible) { m.position.set(p.x, .12 + Math.sin(Math.PI * Math.min(1, p.hop * 2)) * .5, p.z); m.rotation.y = p.yaw; } });
     this.puffs.forEach((q, i) => { if (q.l > 0) { q.l -= dt * 1.7; q.vy -= 5 * dt; q.x += q.vx * dt; q.y = Math.max(q.y + q.vy * dt, .05); q.z += q.vz * dt; } const s = Math.max(0, q.l) * q.s; this.dust.setMatrixAt(i, mt.compose(P.set(q.x, q.y, q.z), qI, S.set(s, s, s))); }); this.dust.instanceMatrix.needsUpdate = true;
-    const lead = .32, hv = h.v * lead; this.focus.set(h.x + Math.sin(h.yaw) * hv, h.y * .8, h.z + Math.cos(h.yaw) * hv); this.look.lerp(this.focus, 1 - Math.exp(-dt * 5)); this.dist += (this.zoom + (h.v > 13 ? 4 : 0) + Math.min(5, h.y) - this.dist) * Math.min(1, dt * 3);
+    const lead = .32, hv = h.v * lead; this.focus.set(h.x + Math.sin(h.yaw) * hv, h.y * LAND.follow, h.z + Math.cos(h.yaw) * hv); this.look.lerp(this.focus, 1 - Math.exp(-dt * 5)); this.dist += (this.zoom + (h.v > 13 ? 4 : 0) + Math.min(5, h.y) - this.dist) * Math.min(1, dt * 3);
     U.uFocus.value.set(h.x, h.y, h.z); U.uHeadP.value.set(h.x + Math.sin(h.yaw) * .6, h.y + 1.1, h.z + Math.cos(h.yaw) * .6); U.uHeadD.value.set(Math.sin(h.yaw), -.2, Math.cos(h.yaw)).normalize();
     // The landing ring closes up while a trick still has too long to go
     const pr = h.air ? h.predict() : null; this.land.visible = !!pr && pr.t > .12 && h.airT > .06; if (this.land.visible) { const safe = !h.trick || (1 - h.tt) * h.trick.t < pr.t + .1; this.land.position.set(pr.x, pr.y + .07, pr.z); this.land.scale.setScalar((.8 + pr.t * 1.1) * (safe ? 1 : .55 + .15 * Math.sin(t * 30))); }
     const g = game.demo ? null : game.target(), show = g && !g.quiet; this.goal.visible = this.pin.visible = !!show; if (show) { const y = heightAt(g.x, g.z); this.goal.position.set(g.x, Math.max(y, 0) + .1, g.z); this.pin.position.set(g.x, Math.max(y, 0) + 4 + Math.sin(t * 3) * .3, g.z); this.pin.rotation.y = t * 1.6; }
     const g2 = game.job?.kind === 'race' && game.phase !== 'free' ? game.gates[game.gate + 1] : null; this.goal2.visible = !!g2; if (g2) this.goal2.position.set(g2.x, Math.max(0, heightAt(g2.x, g2.z)) + .1, g2.z);
-    this.jobM.forEach((m, i) => { const on = !game.demo && !game.job, ok = on && game.canStart(JOBS[i]); m.a.visible = on; m.b.visible = ok; m.b.rotation.y = t * 1.2; m.b.position.y = m.y + 2.6 + Math.sin(t * 2.4 + i) * .2; m.a.scale.setScalar(ok ? 1 : .6); }); this.tokM.forEach((m, i) => { m.visible = !game.demo && !game.save.tokens.includes(i); m.rotation.y = t * 2.2 + i; });
+    this.jobM.forEach((m, i) => { const on = !game.demo && !game.job, ok = on && game.canStart(JOBS[i]); m.a.visible = on; m.b.visible = ok; m.b.rotation.y = t * 1.2; m.b.position.y = m.y + 2.6 + Math.sin(t * 2.4 + i) * .2; m.a.scale.setScalar(ok ? 1 : .6); }); this.tokM.forEach((m, i) => { m.visible = !game.demo && !game.found.tokens.includes(i); m.rotation.y = t * 2.2 + i; });
     const tr = this.trail, N = this.TN; if (h.air && h.airT > .05 || h.grind || h.boosting) tr.unshift([h.x, h.y + .3, h.z]); else { tr.pop(); tr.pop(); } if (tr.length > N) tr.length = N; const p = this.trailG.attributes.position; for (let i = 0; i < N; i++) { const q = tr[Math.min(i, tr.length - 1)] || [0, -9, 0], r = tr.length ? .2 * (1 - i / N) : 0, a = tr[Math.min(i + 1, tr.length - 1)] || q, b = tr[Math.max(0, Math.min(i, tr.length - 1) - 1)] || q; let dx = b[2] - a[2], dz = a[0] - b[0]; const l = Math.hypot(dx, dz) || 1; dx *= r / l; dz *= r / l; p.setXYZ(i * 2, q[0] - dx, q[1], q[2] - dz); p.setXYZ(i * 2 + 1, q[0] + dx, q[1], q[2] + dz); } p.needsUpdate = true;
     this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
   }

@@ -1,5 +1,5 @@
 // Riding physics on the height field, plus the autopilot that other riders use.
-import { heightAt, inWater, islet, findRail } from './surface.js';
+import { LAND, heightAt, inWater, islet, sunk, findRail } from './surface.js';
 
 export const G = 12.5, HOP = 4.9, TOP = 12.5, BOOST = 17;
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -65,7 +65,7 @@ export class Ride {
       if (this.trick) { this.tt += dt / this.trick.t; if (this.tt >= 1) { this.done.push(this.trick); this.trick = null; } }
       if (!this.noRail && this.vy < 1.4 && !this.down && !inp.auto) { const f = findRail(nx, this.y, nz, this.yaw); if (f && (!this.trick || this.tt > DONE)) { this.x = nx; this.z = nz; this.grab(f); return; } }
       if (this.y <= h) {
-        this.y = h; this.air = false; this.squash = Math.min(1, -this.vy / 8); this.vy = 0; const wet = h < -.3 && inWater(nx, nz);
+        this.y = h; this.air = false; this.squash = Math.min(1, -this.vy / 8); this.vy = 0; const wet = sunk(nx, nz, h);
         if (this.trick && this.tt > DONE) { this.done.push(this.trick); this.trick = null; }
         if (this.trick && !wet) { this.x = nx; this.z = nz; this.v *= .6; this.crash('trick'); }
         else if (this.airT > .3 && !wet && !this.down) this.ev.push({ t: 'land', tricks: this.done, air: this.airT, d: Math.hypot(nx - this.from[0], nz - this.from[1]), from: this.from, to: [nx, nz] });
@@ -73,12 +73,12 @@ export class Ride {
       }
     } else {
       // A sudden step is a kerb, not a ramp, so it gives no lift.
-      const rise = h - this.y, slope = run > 1e-4 ? rise / run : 0, vy = slope - this.ps < .45 && slope < 1.7 ? Math.min(7.6, rise / dt) : 0, yb = this.y + this.vy * dt - .5 * G * dt * dt; this.ps = slope;
+      const rise = h - this.y, slope = run > 1e-4 ? rise / run : 0, vy = slope - this.ps < .45 && slope < 1.7 ? Math.min(LAND.lift, rise / dt) : 0, yb = this.y + this.vy * dt - .5 * G * dt * dt; this.ps = slope;
       if (yb > h + .012 && this.v > 1.5) { this.y = Math.max(yb, h); this.vy -= G * dt; const lift = this.vy > 2.4 || this.y - h > 1; this.x = nx; this.z = nz; this.takeoff(); if (lift) this.ev.push({ t: 'jump' }); }
       else { this.y = h; this.vy = vy; if (Math.abs(slope) < 1.2) this.v = clamp(this.v - G * slope * .45 * dt, 0, 21); }
     }
     this.x = nx; this.z = nz; this.crank += (this.air ? 0 : want !== null && top >= this.v - .5 ? this.v * .55 : 0) * dt * 2;
-    if (!this.air && h < -.3 && inWater(nx, nz)) { this.sink = 1; this.trick = null; this.ev.push({ t: 'splash' }); return; }
+    if (!this.air && sunk(nx, nz, h)) { this.sink = 1; this.trick = null; this.ev.push({ t: 'splash' }); return; }
     if (!this.air && !this.down && (this.st += dt) > .5 && !inWater(nx, nz, 1.6) && !islet(nx, nz)) { this.st = 0; this.safe = { x: nx, z: nz, yaw: this.yaw }; }
     const s = Math.sin(this.yaw) * .5, c = Math.cos(this.yaw) * .5; let tp;
     if (this.air) tp = -Math.atan2(this.vy, Math.max(this.v, 3)) * .75; else { const f = heightAt(nx + s, nz + c), b = heightAt(nx - s, nz - c); tp = Math.abs(f - b) < 1.5 ? -Math.atan2(f - b, 1) : 0; }

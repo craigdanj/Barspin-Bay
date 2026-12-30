@@ -1,8 +1,9 @@
 // The middle of the city, as in the look prototype: skatepark, city centre, and the park with its lake.
-import { M, T } from './geo.js';
-import { WALK, prim, solid, heightAt, inWater, LAKE, lakeR, BOWL, bowlY } from './surface.js';
-import { nearRoute } from './routes.js';
-import { carGeo, AMB } from './kit.js';
+import { M, T } from '../../geo.js';
+import { WALK, prim, solid, heightAt, inWater } from '../../surface.js';
+import { LAKE, lakeR, BOWL, bowlY } from './land.js';
+import { nearRoute } from '../../routes.js';
+import { carGeo, AMB } from '../../kit.js';
 
 const PI = Math.PI;
 export const lakePath = Array.from({ length: 120 }, (_, k) => { const t = k / 120 * 6.28319, r = lakeR(t), x = Math.cos(t) * r; return [LAKE.x + Math.cos(t) * (r + 4), LAKE.z + Math.sin(t) * (r + 4 + 9 * Math.exp(-((x / 10) ** 2)))]; });
