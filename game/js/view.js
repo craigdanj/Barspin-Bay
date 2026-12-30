@@ -16,7 +16,7 @@ export class View {
     this.stage = stage; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
     // Some Android phones cannot draw to half-float pictures, or not with smoothed edges: use what this one has
     const gl = r.getContext(), half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType; this.maxAA = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, half ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) || []));
-    this.scene = new THREE.Scene(); this.mCity = material(1); this.mAct = material(0); this.water = new THREE.Group(); this.scene.add(this.water); this.puffs = []; this.trail = []; this.clock = 0; this.zoom = 38; this.dist = 38; this.over = 0; this.fade = 1; this.boostK = 0; this.look = new THREE.Vector3(); this.focus = new THREE.Vector3(); this.W = this.H = 0;
+    this.scene = new THREE.Scene(); this.mCity = material(1); this.mAct = material(0); this.water = new THREE.Group(); this.scene.add(this.water); this.puffs = []; this.trail = []; this.clock = 0; this.zoom = 38; this.dist = 38; this.fade = 1; this.boostK = 0; this.look = new THREE.Vector3(); this.focus = new THREE.Vector3(); this.W = this.H = 0;
     for (const g of city.ground.chunks(48)) this.put(g, this.mCity, false); for (const g of city.solid.chunks(48)) this.put(g, this.mCity, true); for (const g of city.water.chunks(96)) this.put(g, this.mCity, false, this.water);
     this.plant(city.trees); this.maps(city); this.actors(city); this.passes();
     this.cam = new THREE.PerspectiveCamera(28, 1, 10, 300); this.rcam = new THREE.PerspectiveCamera(); const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 1.6; this.scene.add(s, s.target);
@@ -71,11 +71,10 @@ export class View {
     const type = this.type, HF = { type, depthBuffer: false }, RT = (a, b, o) => new THREE.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), o); this.rt = RT(w, h, { type, samples: Math.min(this.q.aa, this.maxAA) }); this.rf = RT(w / this.q.refl, h / this.q.refl, { type }); this.b = [RT(w / 4, h / 4, HF), RT(w / 4, h / 4, HF), RT(w / 16, h / 16, HF), RT(w / 16, h / 16, HF)]; this.rts = [this.rt, this.rf, ...this.b];
   }
   draw(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.qs, this.qc); }
-  aim() { // The angle never changes. The camera only follows the rider, or pulls back to show the whole city.
-    const asp = this.W / this.H, c = this.cam, k = this.over * this.over * (3 - 2 * this.over), fit = Math.max(1, Math.min(1.75, 1.15 / asp)), d = (this.dist * (1 - k) + Math.max(1230, 1540 / asp) * k) * (1 + (fit - 1) * (1 - k)), p = this.look.clone().multiplyScalar(1 - k), side = .5 * d * asp * .115 * k; p.x += side + 16 * k; p.z += 16 * k - side; // the map sits left of its card
-    c.aspect = asp; c.near = d * .3; c.far = d * 1.5 + 160 + k * 200; c.position.copy(p).addScaledVector(BACK, d); c.up.set(0, 1, 0); c.lookAt(p); c.updateProjectionMatrix(); c.updateMatrixWorld(true); U.uFogN.value = d + 14 + k * 300; U.uFogF.value = d + 95 + k * 900; return { p, d, k, ext: (24 + this.dist * .34) * fit * (1 - k) + 390 * k };
+  aim() { // The angle never changes. The camera only follows the rider.
+    const asp = this.W / this.H, c = this.cam, fit = Math.max(1, Math.min(1.75, 1.15 / asp)), d = this.dist * fit, p = this.look.clone();
+    c.aspect = asp; c.near = d * .3; c.far = d * 1.5 + 160; c.position.copy(p).addScaledVector(BACK, d); c.up.set(0, 1, 0); c.lookAt(p); c.updateProjectionMatrix(); c.updateMatrixWorld(true); U.uFogN.value = d + 14; U.uFogF.value = d + 95; return { p, ext: (24 + this.dist * .34) * fit };
   }
-  project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.cam); return [(v.x + 1) / 2 * this.stage.clientWidth, (1 - v.y) / 2 * this.stage.clientHeight]; }
   ground(px, py, y) { const v = new THREE.Vector3(px / this.stage.clientWidth * 2 - 1, 1 - py / this.stage.clientHeight * 2, .5).unproject(this.cam).sub(this.cam.position), t = (y - this.cam.position.y) / v.y; return [this.cam.position.x + v.x * t, this.cam.position.z + v.z * t]; }
 
   /* ---------- one frame ---------- */
@@ -96,17 +95,17 @@ export class View {
     this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
   }
   render(game) {
-    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, k, ext } = this.aim(), s = skyAt(game.save.tod, KITS[game.save.kit], game.wx); r.info.reset();
-    s.pal.forEach((c, i) => U.uPal.value[i].copy(c)); U.uTime.value = this.clock % 4000; U.uN.value = s.n; U.uL.value = s.lamps; U.uWet.value = s.wet; U.uSun.value.copy(s.sun); U.uSunC.value.fromArray(s.sunC); U.uSky.value.fromArray(s.sky); U.uGnd.value.fromArray(s.gnd); U.uFog.value.fromArray(s.fog); mCity.uniforms.uCut.value = k < .3 ? 1 : 0;
+    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, ext } = this.aim(), s = skyAt(game.save.tod, KITS[game.save.kit], game.wx); r.info.reset();
+    s.pal.forEach((c, i) => U.uPal.value[i].copy(c)); U.uTime.value = this.clock % 4000; U.uN.value = s.n; U.uL.value = s.lamps; U.uWet.value = s.wet; U.uSun.value.copy(s.sun); U.uSunC.value.fromArray(s.sunC); U.uSky.value.fromArray(s.sky); U.uGnd.value.fromArray(s.gnd); U.uFog.value.fromArray(s.fog); mCity.uniforms.uCut.value = 1;
     const L = this.sun, sc = L.shadow.camera, far = Math.max(210, ext * 1.7), tx = ext * 8 / this.q.shadow; if (Math.abs(sc.right - ext) > .01) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = far * 2.3; sc.updateProjectionMatrix(); } const sp = p.clone(); sp.x = Math.round(sp.x / tx) * tx; sp.z = Math.round(sp.z / tx) * tx; L.target.position.copy(sp); L.position.copy(sp).addScaledVector(s.sun, far); L.target.updateMatrixWorld(); r.shadowMap.needsUpdate = true;
     const bg = (this.bg ??= new THREE.Color()); U.uReflOn.value = 0; U.uRefl.value = this.none;
-    if (k < .3 && (s.wet > .01 || this.wetView(p, ext))) { // mirror image, for water and wet streets
+    if (s.wet > .01 || this.wetView(p, ext)) { // mirror image, for water and wet streets
       rcam.position.set(cam.position.x, -cam.position.y, cam.position.z); const u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); rcam.up.set(u.x, -u.y, u.z); rcam.lookAt(p.x, -p.y, p.z); rcam.updateMatrixWorld(true); rcam.projectionMatrix.copy(cam.projectionMatrix); rcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
       U.uTexMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(rcam.projectionMatrix).multiply(rcam.matrixWorldInverse); U.uClip.value = 1; const c = mCity.uniforms.uCut.value; mCity.uniforms.uCut.value = 0; this.water.visible = false; r.setRenderTarget(this.rf); r.setClearColor(bg.setRGB(...s.back), 1); r.render(scene, rcam); this.water.visible = true; U.uClip.value = 0; mCity.uniforms.uCut.value = c; U.uReflOn.value = 1; U.uRefl.value = this.rf.texture;
     }
     r.setClearColor(bg.setRGB(...s.back).multiplyScalar(.6), 1); r.setRenderTarget(this.rt); r.render(scene, cam);
     const [b1, b2, b3, b4] = this.b; this.pB.uniforms.tC.value = this.rt.texture; this.pB.uniforms.uRes.value.set(b1.width, b1.height); this.pB.uniforms.uTh.value = 1.1 - .55 * s.n; this.draw(this.pB, b1); const bl = (a, b, x, y) => { const u = this.pBl.uniforms; u.tC.value = a.texture; u.uRes.value.set(b.width, b.height); u.uDir.value.set(x, y); this.draw(this.pBl, b); }; bl(b1, b2, 1, 0); bl(b2, b1, 0, 1); bl(b1, b3, 1, 0); bl(b3, b4, 0, 1); bl(b4, b3, 1.6, 0); bl(b3, b4, 0, 1.6);
-    const f = this.pF.uniforms; f.tC.value = this.rt.texture; f.tB.value = b1.texture; f.tB2.value = b4.texture; f.uRes.value.set(W, H); f.uTime.value = this.clock % 500; f.uPx.value = Math.max(.8, this.dpr * Math.min(1.25, H / this.dpr / 720)); f.uTilt.value = 1 - this.over * .5; f.uN.value = s.n; f.uRain.value = s.rain * (1 - this.over); f.uBoost.value = this.boostK; f.uFade.value = this.fade; this.draw(this.pF, null);
+    const f = this.pF.uniforms; f.tC.value = this.rt.texture; f.tB.value = b1.texture; f.tB2.value = b4.texture; f.uRes.value.set(W, H); f.uTime.value = this.clock % 500; f.uPx.value = Math.max(.8, this.dpr * Math.min(1.25, H / this.dpr / 720)); f.uTilt.value = 1; f.uN.value = s.n; f.uRain.value = s.rain; f.uBoost.value = this.boostK; f.uFade.value = this.fade; this.draw(this.pF, null);
     return s;
   }
   wetView(p, e) { for (const a of [-1, -.5, 0, .5, 1]) for (const b of [-1, -.5, 0, .5, 1]) if (inWater(p.x + a * e, p.z + b * e)) return true; return false; }

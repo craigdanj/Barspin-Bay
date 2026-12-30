@@ -1,32 +1,27 @@
 // Everything drawn over the city: riding display, map, menus and results.
-import * as THREE from '../vendor/three.module.min.js';
-import { M } from './geo.js';
-import { LAND, RX, RZ, HALF, hasV, hasH, heightAt } from './surface.js';
 import { HERE } from './maps.js';
+import { Chart, ground } from './chart.js';
 import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
-import { DAY, NIGHT } from './sky.js';
 import { QUALITY } from './view.js';
 import { TRICKS, BIG, DONE, LATE } from './ride.js';
 
 const $ = id => document.getElementById(id), el = (t, txt, c) => { const e = document.createElement(t); if (txt !== undefined) e.textContent = txt; if (c) e.className = c; return e; };
 const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${(Math.max(0, s) % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1], num = n => Math.round(n).toLocaleString('en');
-const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' }, MARK = { race: '⚑', run: '■', jam: '★' };
+const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' };
 
 export class UI {
   constructor(app, city) {
-    this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
-    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bBack', () => app.resume()); on('bGo', () => app.go());
-    const pins = $('pins'); this.pins = JOBS.map(j => { const b = el('button'); b.append(el('i', MARK[j.kind])); b.setAttribute('aria-label', j.name); b.onclick = () => { this.pick = j; app.sound.play('tap'); this.card(); }; pins.append(b); return b; }); this.names = SPOTS.map(s => { const e = el('em', s.name); pins.append(e); return e; }); this.me = el('div', undefined, 'me'); pins.append(this.me);
+    this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.saw = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
+    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bBack', () => app.resume()); on('bGo', () => app.go());
+    const m = this.chart = new Chart($('chart'), city.foot, p => { this.pick = p; if (p) app.sound.play('tap'); this.card(); }); on('bIn', () => m.zoom(1.5)); on('bOut', () => m.zoom(1 / 1.5)); on('bMe', () => { const h = app.game.hero; m.x = h.x; m.z = h.z; m.zoom(Math.max(1, 1.6 / m.s)); }); addEventListener('resize', () => { m.dirty = true; });
+    for (const b of $('layers').children) b.onclick = () => { const k = b.dataset.k; m.show[k] = !m.show[k]; b.setAttribute('aria-pressed', m.show[k]); app.sound.play('tap'); if (this.pick?.kind === k) { this.pick = m.picked = null; this.card(); } m.dirty = true; };
   }
   screen(s) { document.body.dataset.screen = s; }
   time(night) { const t = night ? 'night' : 'day'; if (document.body.dataset.time !== t) document.body.dataset.time = t; }
 
   /* ---------- riding ---------- */
   paint(k) { // the round map, drawn once for day and once for night
-    if (this.maps[k]) return this.maps[k]; const c = document.createElement('canvas'), n = 960, S = n / 480, X = v => (v + 240) * S, g = c.getContext('2d'), P = (k === 'night' ? NIGHT : DAY).pal, col = m => '#' + new THREE.Color(...P[M[m]].slice(0, 3)).getHexString(), box = (x0, z0, x1, z1, m) => { g.fillStyle = col(m); g.fillRect(X(x0), X(z0), (x1 - x0) * S, (z1 - z0) * S); }; c.width = c.height = n;
-    LAND.paint({ box, blob: (l, m) => { g.fillStyle = col(m); g.beginPath(); for (const p of l) g.lineTo(X(p[0]), X(p[1])); g.fill(); }, line: (l, w, m) => { g.strokeStyle = col(m); g.lineWidth = w * S; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (const p of l) g.lineTo(X(p[0]), X(p[1])); g.stroke(); }, col, g, n,
-      streets: () => { for (let i = 0; i < RX.length; i++) for (let j = 0; j < RZ.length; j++) { if (hasV(i, j)) box(RX[i] - HALF, RZ[j] - HALF, RX[i] + HALF, RZ[j + 1] + HALF, 'road'); if (hasH(j, i)) box(RX[i] - HALF, RZ[j] - HALF, RX[i + 1] + HALF, RZ[j] + HALF, 'road'); } } });
-    for (const [x, z, w, d, h] of this.foot) if (h > 3) box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 'roofDark'); for (const [x, z, w, d, h] of this.foot) if (h < 2.7 && h > .9) box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 'ride'); return this.maps[k] = c;
+    if (this.maps[k]) return this.maps[k]; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 960; g.scale(2, 2); g.translate(240, 240); ground(g, k === 'night', this.foot); return this.maps[k] = c;
   }
   hud(game, dt) {
     const h = game.hero, g = this.mc, night = game.night, S = 1.25, t = game.target(), rc = night ? '#3dffb0' : '#ff4a3a'; g.save(); g.clearRect(0, 0, 240, 240); g.translate(120, 120); g.rotate(Math.PI / 4); g.scale(S, S); g.drawImage(this.paint(night ? 'night' : 'day'), -(h.x + 240) * 2, -(h.z + 240) * 2); g.restore();
@@ -48,16 +43,15 @@ export class UI {
   offer(j, g) { const o = $('offer'); o.hidden = !j; if (!j) return; const ok = g.canStart(j), [b, s] = [o.querySelector('b'), o.querySelector('span')]; b.textContent = j.name; s.textContent = ok ? j.text : this.shut(j, g); const go = $('bGo'); go.textContent = ok ? 'Start' : j.when === 'night' ? 'Wait for dark' : 'Wait for day'; go.hidden = !ok && g.won < (j.need || 0); }
 
   /* ---------- map ---------- */
-  mapFrame(game, view) {
-    const put = (e, x, y, z) => { const p = view.project(x, y, z); e.style.left = p[0] + 'px'; e.style.top = p[1] + 'px'; }; this.pins.forEach((b, i) => { const j = JOBS[i]; put(b, j.x, heightAt(j.x, j.z) + 3, j.z); b.className = `${game.canStart(j) ? '' : 'shut'} ${(game.save.jobs[j.id] || 0) >= 1 ? 'won' : ''} ${this.pick === j ? 'pick' : ''}`; }); // Push overlapping markers apart so each can be tapped
-    const P = this.pins.map(b => [parseFloat(b.style.left), parseFloat(b.style.top)]); for (let n = 0; n < 6; n++) for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) { const dx = P[a][0] - P[b][0] || .1, dy = P[a][1] - P[b][1], l = Math.hypot(dx, dy); if (l < 38) { const k = (38 - l) / l / 2; P[a][0] += dx * k; P[a][1] += dy * k; P[b][0] -= dx * k; P[b][1] -= dy * k; } } this.pins.forEach((b, i) => { b.style.left = P[i][0] + 'px'; b.style.top = P[i][1] + 'px'; }); const wide = innerWidth > 1000; this.names.forEach((e, i) => { e.hidden = !wide || !game.found.spots.includes(i); if (!e.hidden) put(e, SPOTS[i].x, heightAt(SPOTS[i].x, SPOTS[i].z), SPOTS[i].z + 9); });
-    const h = game.hero; put(this.me, h.x, h.y + 2, h.z); this.me.style.rotate = Math.atan2(Math.sin(h.yaw) - Math.cos(h.yaw), -(Math.sin(h.yaw) + Math.cos(h.yaw)) * .77) + 'rad'; $('pins').style.opacity = view.over > .97 ? 1 : 0;
-  }
   stats(g) { const d = el('dl'), S = g.save, F = g.found; for (const [a, b] of [['Jobs won', `${JOBS.filter(j => (S.jobs[j.id] || 0) >= .5).length} of ${JOBS.length}`], ['Gaps landed', `${F.gaps.length} of ${GAPS.length}`], ['Tokens', `${F.tokens.length} of ${TOKENS.length}`], ['Places found', `${F.spots.length} of ${SPOTS.length}`]]) d.append(el('dt', a), el('dd', b)); return d; }
   card() {
-    const c = $('card'), g = this.app.game, j = this.pick; c.replaceChildren(); if (!j) { c.append(el('h2', HERE.name), this.stats(g)); const left = GAPS.findIndex((_, i) => !g.found.gaps.includes(i)); if (left >= 0) { const p = el('p', `Next gap to find: ${GAPS[left].name}`); p.style.marginTop = '10px'; c.append(p); } c.append(el('p', 'Tap a marker to see the job.')); return; }
-    const won = g.save.jobs[j.id] || 0, best = g.save.best[j.id]; c.append(el('h2', j.name), el('p', `${KIND[j.kind]}. ${j.text}`), el('p', g.canStart(j) ? won >= 1 ? 'Finished. Ride it again for a better result.' : `Pays up to ${Math.round(j.pay * (1 - won))} cred.` : this.shut(j, g))); if (best !== undefined) c.append(el('p', `Best: ${j.kind === 'jam' ? num(best) + ' points' : clock(best)}`));
-    const b = el('button', 'Guide me there', 'main'); b.onclick = () => { g.way = { x: j.x, z: j.z, name: j.name }; this.app.resume(); }; c.append(b);
+    const c = $('card'), a = this.app, g = a.game, F = g.found, k = this.pick?.kind, i = this.pick?.i, act = (t, f, main) => { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { a.sound.play('tap'); f(); }; c.append(b); }; c.replaceChildren();
+    const guide = (x, z, name) => { if (!g.job) act('Guide me there', () => { g.way = { x, z, name }; a.resume(); }, 1); };
+    if (!k) { c.append(el('h2', HERE.name), this.stats(g), el('p', 'Drag to look around. Tap a marker to see what it is.', 'tip')); return; }
+    if (k === 'jobs') { const j = JOBS[i], won = g.save.jobs[j.id] || 0, best = g.save.best[j.id]; c.append(el('h2', j.name), el('p', `${KIND[j.kind]}. ${j.text}`), el('p', g.canStart(j) ? won >= 1 ? 'Finished. Ride it again for a better result.' : `Pays up to ${Math.round(j.pay * (1 - won))} cred.` : this.shut(j, g))); if (best !== undefined) c.append(el('p', `Best: ${j.kind === 'jam' ? num(best) + ' points' : clock(best)}`)); guide(j.x, j.z, j.name); }
+    if (k === 'gaps') { const q = GAPS[i], far = Math.round(Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1])); c.append(el('h2', q.name), el('p', `Gap, about ${far} m from take-off to landing.`), el('p', F.gaps.includes(i) ? 'You have landed this one.' : 'Land it to earn 100 cred.')); guide(q.s[0], q.s[1], q.name); }
+    if (k === 'places') { const q = SPOTS[i]; c.append(el('h2', q.name), el('p', F.spots.includes(i) ? 'You have been here.' : 'You have not been here yet. Finding it earns 20 cred.')); guide(q.x, q.z, q.name); }
+    if (k === 'tokens') { const q = TOKENS[i]; c.append(el('h2', 'Token'), el('p', q.y > 2 ? 'This one is up high. Picking it up earns 10 cred.' : 'Picking it up earns 10 cred.')); guide(q.x, q.z, 'Token'); }
   }
 
   /* ---------- sheets ---------- */
@@ -78,5 +72,5 @@ export class UI {
     const j = r.job, a = this.app, lines = []; let t; if (j.kind === 'race') { t = r.time === undefined ? 'Out of time' : `${nth(r.place)} place`; if (r.time !== undefined) lines.push(`Your time: ${clock(r.time)}.`); } else if (j.kind === 'run') { t = r.win ? 'Delivered' : 'Too late'; if (r.win) lines.push(`${clock(r.time)}, with ${(j.time - r.time).toFixed(1)} seconds to spare.`); } else { t = r.win ? 'Jam won' : 'Not quite'; lines.push(`${num(r.score || 0)} points. The goal is ${num(j.goal)}.`); } if (r.record) lines.push('That beats your best.'); if (r.pay) lines.push(`You earned ${r.pay} cred.`);
     this.sheet(t, `${j.name}. ${lines.join(' ')}`, this.row(['Keep riding', () => a.resume(), 1], ['Try again', () => { if (!a.game.canStart(j)) { a.resume(); return; } const h = a.game.hero; h.put(j.x, j.z, h.yaw, 0); a.resume(); a.game.begin(j); }]));
   }
-  titleStat(g) { $('tStat').textContent = g.save.cred ? `${num(g.save.cred)} cred, ${g.won} ${g.won === 1 ? 'job' : 'jobs'} won, ${g.found.gaps.length} ${g.found.gaps.length === 1 ? 'gap' : 'gaps'} landed` : 'An island city, one bike, no wrong way round'; }
+  titleStat(g) { const n = g.found.gaps.length; $('tStat').textContent = `${HERE.name}. ` + (g.save.cred ? `${num(g.save.cred)} cred, ${g.won} ${g.won === 1 ? 'job' : 'jobs'} won here, ${n} ${n === 1 ? 'gap' : 'gaps'} landed` : HERE.text); }
 }

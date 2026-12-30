@@ -37,6 +37,7 @@ export default {
     return h;
   },
   // The ground colours of the map picture. box(x0, z0, x1, z1, slot) and blob(points, slot) draw on it.
+  trails: ['track'],
   paint({ box, blob, streets }) {
     box(-240, -240, 240, 240, 'water'); box(-236, -236, 236, 236, 'walk'); for (const [a, b, d, e] of [[0, 4, 1, 5], [4, 4, 5, 5], [2, 3, 3, 3], [2, 4, 3, 4], [0, 2, 0, 2], [4, 3, 4, 3], [5, 3, 5, 3], [2, 5, 2, 5]]) box(X[a] + HALF, X[b] + HALF, X[d + 1] - HALF, X[e + 1] - HALF, 'grass');
     streets(); for (const [L, f] of [[LAKE, lakeR], [LONG, longR]]) blob(Array.from({ length: 90 }, (_, i) => { const t = i / 90 * 6.283, r = f(t); return [L.x + Math.cos(t) * r, L.z + Math.sin(t) * r]; }), 'water'); box(BASIN.x0, BASIN.z0, BASIN.x1, BASIN.z1, 'water');

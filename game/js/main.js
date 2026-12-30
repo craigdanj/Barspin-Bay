@@ -6,13 +6,14 @@ import { UI } from './ui.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { LAND } from './surface.js';
+import { HERE } from './maps.js';
 import { SAVED, native, post, keep, move } from './store.js';
 
 const $ = id => document.getElementById(id), host = window.BMXHost;
 if (!native && location.protocol.startsWith('http')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&display=swap'; document.head.append(l); }
 // Android tells the page where the camera cut-out is; iPhones do that by themselves
 window.bmxInsets = t => t.split(',').forEach((v, i) => document.documentElement.style.setProperty('--s' + 'ltrb'[i], v + 'px')); if (host) bmxInsets(host.insets());
-const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
+$('load').textContent = `Building ${HERE.name}…`; const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
 
 const city = buildCity(), sound = new Sound(); await paint(); let view; try { view = new View($('view'), $('stage'), city); } catch (e) { $('load').textContent = 'Barspin Bay needs 3D graphics, which are turned off or missing here.'; throw e; }
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
@@ -23,7 +24,7 @@ const app = {
   store() { keep(app.game.save); },
   apply() { const S = app.game.save.set; sound.mute(!S.sound); view.zoom = [31, 38, 48][S.cam]; const q = S.quality === 'auto' ? 'high' : S.quality; if (app.q !== S.quality) { app.q = S.quality; view.quality(q); perf.reset(q); } },
   set(mode, screen) { app.mode = mode; app.paused = mode !== 'play' && mode !== 'title'; input.live = mode === 'play'; input.clear(); if (screen) ui.screen(screen); },
-  play() { app.game.start(); view.look.set(LAND.start[0], app.game.hero.y, LAND.start[1]); app.set('play', 'play'); lesson(); }, resume() { if (app.game.demo) return app.title(); app.set('play', 'play'); }, pause() { if (app.mode === 'play') { app.set('pause'); ui.pause(); app.store(); } else if (app.mode !== 'title') app.resume(); }, openMap() { if (app.game.demo) return; app.set('map', 'map'); ui.pick = null; ui.card(); },
+  play() { app.game.start(); view.look.set(LAND.start[0], app.game.hero.y, LAND.start[1]); app.set('play', 'play'); lesson(); }, resume() { if (app.game.demo) return app.title(); app.set('play', 'play'); }, pause() { if (app.mode === 'play') { app.set('pause'); ui.pause(); app.store(); } else if (app.mode !== 'title') app.resume(); }, openMap() { if (app.game.demo) return; app.set('map', 'map'); ui.pick = null; ui.card(); ui.chart.open(app.game.hero); },
   title() { const g = app.game; g.quit(); g.demo = g.hero.demo = true; g.combo = null; g.way = null; ui.combo(null); ui.offer(null); g.hero.snap(); app.set('title', 'title'); ui.titleStat(g); app.store(); },
   go() { const g = app.game, j = g.offer; if (app.mode !== 'play' || !j) return; if (g.canStart(j)) { g.begin(j); ui.offer(null); } else if (g.won >= (j.need || 0)) { g.skip = j.when === 'night' ? 20.6 : 7.5; g.save.set.clock = 'moving'; } }
 };
@@ -56,7 +57,7 @@ function learned(k, ok) { const s = app.game.save.seen; if (!ok || s[k] || app.g
 let last = performance.now(), idle = 0;
 function tick(dt, show = true) {
   const g = app.game, h = g.hero, inp = input.read(h, view); if (!app.paused) { h.pedal = inp.yaw !== null; g.update(dt, inp); if (inp.yaw !== null && h.v > 6) learned('ride', 1); }
-  const want = app.mode === 'map' ? 1 : 0; view.over += (want - view.over) * Math.min(1, dt * 5); if (Math.abs(want - view.over) < .004) view.over = want; view.sync(g, app.paused ? 0 : dt); if (app.paused) view.clock += dt * .5; ui.time(g.night); if (app.mode === 'play') ui.hud(g, dt); if (!show) return; const sky = view.render(g); sound.ride(h, sky, dt, app.paused || g.demo); if (app.mode === 'map') ui.mapFrame(g, view);
+  ui.time(g.night); if (app.mode === 'map') { ui.chart.draw(g); return; } view.sync(g, app.paused ? 0 : dt); if (app.paused) view.clock += dt * .5; if (app.mode === 'play') ui.hud(g, dt); if (!show) return; const sky = view.render(g); sound.ride(h, sky, dt, app.paused || g.demo);
 }
 function frame(t) { requestAnimationFrame(frame); const raw = (t - last) / 1000; if (app.paused && app.mode !== 'map' && ++idle % 2) return; last = t; tick(Math.min(.05, Math.max(0, raw))); if (!app.paused) perf.watch(raw); }
 window.bmxLeave = () => { if (app.mode === 'play') app.pause(); app.store(); };

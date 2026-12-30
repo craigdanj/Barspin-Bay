@@ -27,7 +27,7 @@ export default {
   roads: { X, Z, noV: new Set(['2,2']), noH: new Set(['1,2', '1,3']) },
   cars: 20, people: 46, joined: [[2, 0, 2, 1], [3, 0, 3, 1], [1, 2, 2, 2]],
   start: [-68, 136, Math.PI], demo: 20, rivals: [['lap', .3], ['stadium', .2], ['lap', .65]],
-  lift: 11.5, follow: .9,
+  trails: ['stadium'], lift: 11.5, follow: .9,
   inWater, islet: (x, z) => BARGES.some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + 1 && Math.abs(z - b) < d / 2 + 1),
   level: (x, z) => x > 100 && z < 0 && x < EDGE ? PIT : 0,
   shape: (x, z, h) => x < CLIFF || z < CLIFF ? 15 : h,
