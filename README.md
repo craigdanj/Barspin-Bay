@@ -31,7 +31,7 @@ Pick one from Maps on the title screen, or from the pause menu. Cred, bikes and 
 | Barspin Bay | An island city with a lake, rooftops and a harbour | 16 | 20 | 24 | 60 |
 | Tailwhip Town | A steel town of mega ramps, rooftops, a loop and a quarry. Opens at 2,500 cred | 16 | 22 | 22 | 60 |
 | Mischief Mountain | Forest trails, canyon gaps and jumps past three waterfalls, with a chairlift back up | 13 | 16 | 20 | 60 |
-| Pandamonium Park | An old funfair on an island, taken over by riders | 14 | 17 | 20 | 46 |
+| Pandamonium Park | An old funfair on an island, taken over by riders | 14 | 18 | 21 | 46 |
 
 There are 8 bikes to earn. Tailwhip Town adds speed strips, air vents and a loop; the mountain has speed strips before its longest gaps.
 
@@ -40,7 +40,7 @@ Pandamonium Park is all stunts:
 - **Rides that carry you:** The Screamer (a roller coaster), the Globe of death and the Shark pipe. Ride onto the start at a fair speed and the track holds you, upside down too.
 - **Things that throw you:** three cannons, trampolines that send you higher each time, pinball bumpers, and geysers.
 - **Big things to ride:** a mega ramp off a tower and over a giant duck, three loops that grow, an octopus with eight arms to carve, a spine ramp, a volcano pump track and a 119 m sea serpent to grind.
-- **Rings of fire** score for jumping through them.
+- **Rings of fire** score for jumping through them. A giant panda holds one of them.
 
 ## How it is put together
 

@@ -1,6 +1,6 @@
 // Pandamonium Park: named places, gaps to jump, jobs and tokens.
 export const SPOTS = [
-  ['The plaza', 8, 16], ['Duck pond', -76, -118], ['Under the tower', -140, -118], ['Tea stop', -60, -86], ['The big top', 14, -124], ['The bullseye', 80, -140], ['Octopus head', 85, -70], ['The big wheel', 140, -128], ['The spine', 74, 38], ['Volcano track', 66, 88], ['Serpent lagoon', 104, 70], ['Pinball table', 58, 126], ['Bounce house', -20, 118], ['Shark pipe', -38, 92], ['Globe of death', -34, 36], ['Coaster station', -122, 160], ['Loop lane', -78, -14], ['Snack bar', -32, -62], ['Back lot', 128, 148], ['Sea view', 164, -100]
+  ['The plaza', 8, 16], ['Duck pond', -76, -118], ['Under the tower', -140, -118], ['Tea stop', -60, -86], ['The big top', 14, -124], ['The bullseye', 80, -140], ['Octopus head', 85, -70], ['The big wheel', 140, -128], ['The spine', 74, 38], ['Volcano track', 66, 88], ['Serpent lagoon', 104, 70], ['Pinball table', 58, 126], ['Bounce house', -20, 118], ['Shark pipe', -38, 92], ['Globe of death', -34, 36], ['Coaster station', -122, 160], ['Loop lane', -78, -14], ['Snack bar', -32, -62], ['The panda', -58, 6], ['Back lot', 128, 148], ['Sea view', 164, -100]
 ].map(([name, x, z]) => ({ name, x, z }));
 
 const on = (u, S) => [(u * Math.SQRT2 + S) / 2, (S - u * Math.SQRT2) / 2], L = (u, r) => [...on(u, -93.8), r];
@@ -9,6 +9,7 @@ export const GAPS = [
   { name: 'Rubber duck gap', a: [-94, -140, 4], b: [-51, -140, 13], s: [-158, -140], t: [-34, -140] },
   { name: 'Over the big top', a: [-4, -140, 4], b: [37, -140, 13], s: [-36, -140], t: [54, -140] },
   { name: 'Snack bar gap', a: L(16, 4), b: L(44, 12), s: on(-4, -93.8), t: on(60, -93.8) },
+  { name: 'Panda hoop', a: [...on(-60, -54), 4], b: [...on(-42, -54), 9], s: on(-86, -54), t: on(-22, -54) },
   { name: 'Coaster jump', a: [-128.6, 51.7, 5], b: [-109, 32, 12], s: [-126, 162], t: [-126, 60] },
   { name: 'Tower shot', a: [-106.2, -102.8, 5], b: [-159, -140, 8], s: [-95.4, -95.4], t: [-159, -140] },
   { name: 'The big shot', a: [105.6, -9.2, 6], b: [80, -140, 11], s: [107.8, 2], t: [80, -140] },
