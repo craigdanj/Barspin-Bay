@@ -38,7 +38,7 @@ There are 8 bikes to earn. Tailwhip Town adds speed strips, air vents and a loop
 
 - `game/` is the whole game: plain JavaScript with three.js included. There is no build step.
   - `maps.js` lists the maps. Each has a folder in `maps/`: `land.js` (roads, water, hills, colours), `routes.js` (tracks), `content.js` (jobs, gaps, places) and `city.js` (everything you see), plus a picture for the picker in `game/maps/`.
-  - `wardrobe.js` lists everything in the Rider menu: clothes, hair, helmets, shoes, bags and bike parts, with what each costs in cred. `rider.js` has their shapes, and `room.js` draws the stand they are shown on.
+  - `wardrobe.js` lists everything in the Rider menu: clothes, hair, helmets, shoes, bags and bike parts, with what each costs in cred. `rider.js` and `helmets.js` have their shapes, and `room.js` draws the stand they are shown on.
   - `surface.js` is the ground, and `kit.js` and `streets.js` have the parts the maps are built from.
   - `ride.js` is the bike, `game.js` the rules, `traffic.js` cars and people.
   - `sky.js` sets the time of day and weather, `shader.js` the look, `view.js` draws it, `chart.js` draws the full map.
