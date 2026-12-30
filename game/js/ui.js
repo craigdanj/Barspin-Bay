@@ -91,7 +91,7 @@ export class UI {
     for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { const r = room(); if (e.timeStamp - t > 80) r.spin = 0; r.held = false; r.rest = 2.5; });
     s.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); room().turn(d * .25); } });
   }
-  room(dt) { const b = $('bay'), s = $('stage'), w = s.clientWidth, h = s.clientHeight; this.app.view.room.render(dress(this.trying, this.app.game.save.rider), dt, Math.min(.6, (w - b.offsetLeft) / w), Math.min(.25, 66 / h)); }
+  room(dt) { const b = $('bay'), s = $('stage'), w = s.clientWidth, h = s.clientHeight; this.app.view.room.render(dress(this.part.tint === 'skin' && this.trying.helmet === 'full' ? { ...this.trying, helmet: 'bmx' } : this.trying, this.app.game.save.rider), dt, Math.min(.6, (w - b.offsetLeft) / w), Math.min(.25, 66 / h)); }
   settings() {
     const S = this.app.game.save.set, box = el('div', undefined, 'set'), line = (n, k, opts) => { const d = el('div'); for (const [t, v] of opts) { const b = el('button', t); b.setAttribute('aria-pressed', S[k] === v); b.onclick = () => { S[k] = v; this.app.apply(); this.app.store(); this.app.sound.play('tap'); this.settings(); }; d.append(b); } box.append(el('span', n), d); };
     line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['Rainy night', 'night'], ['Clear night', 'clear']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);

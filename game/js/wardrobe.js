@@ -11,6 +11,7 @@ export const LISTS = {
     // suits: the colour a silly helmet comes in, until the player picks another
     ...[['Rubber duck', 600, 'duck', 'taxi-yellow'], ['Traffic cone', 800, 'cone', 'orange'], ['Frog', 1000, 'frog', 'green'], ['Shark', 1600, 'shark', 'grey'], ['Unicorn', 2500, 'unicorn', 'white']].map(([n, need, id, suits]) => [n, null, need, { id, suits }])]),
   helmetC: list([['White', '#ffffff'], ['Black', '#26262e'], ['Red', '#e8402f'], ['Grey', '#7890a0'], ['Harbour blue', '#0f3d4c', 200], ['Orange', '#ff6a1a', 300], ['Taxi yellow', '#ffc21a', 400], ['Green', '#4fb03c', 550], ['Cream', '#fff1d6', 700], ['Blue', '#2f62f0', 1000], ['Pink', '#e84aa7', 1400], ['Lime', '#a4d13c', 2100], ['Neon', '#e8ff4a', 3000]]),
+  skin: list([['Fair', '#f3cdb0'], ['Light', '#e2ae87'], ['Tan', '#c98a62'], ['Olive', '#ae7a4e'], ['Brown', '#8f5a38'], ['Deep brown', '#6b4029'], ['Deep', '#472a1d']]), // always free
   hair: list([['Brown', '#6f4c39'], ['Black', '#1f1b1e'], ['Blonde', '#dcb468'], ['Ginger', '#bd5527'], ['Grey', '#aaa7a5'], ['Pink', '#f05fa8', 400], ['Blue', '#3a78e8', 800], ['Green', '#3fb46d', 1200]]),
   shoes: list([style('Low', 0, 'low'), style('High-tops', 250, 'high')]),
   shoesC: list([['White', '#ffffff'], ['Black', '#26262e'], ['Red', '#e8402f', 150], ['Blue', '#2f62f0', 350], ['Yellow', '#ffc21a', 600], ['Teal', '#14b8a6', 900], ['Pink', '#e84aa7', 1500]]),
@@ -25,7 +26,7 @@ export const LISTS = {
 // The Rider menu. see: which way the stand turns, and how much of the model fills the view (centre height and size, in metres)
 const all = [1.36, 3.3], bike = [.78, 2.1];
 export const MENU = {
-  wear: { name: 'Wardrobe', parts: [{ name: 'Top', pick: 'top', tint: 'topC', see: [1.05, ...all] }, { name: 'Bottom', pick: 'legs', tint: 'legsC', see: [1.25, 1.12, 2.3] }, { name: 'Helmet', pick: 'helmet', tint: 'helmetC', see: [.75, 2.5, 1.85] }, { name: 'Hair', tint: 'hair', see: [2.05, 2.2, 1.6] }, { name: 'Shoes', pick: 'shoes', tint: 'shoesC', see: [1.25, .55, 1.6] }, { name: 'Bag', pick: 'bag', tint: 'bagC', see: [2.3, 1.85, 2.1] }] },
+  wear: { name: 'Wardrobe', parts: [{ name: 'Top', pick: 'top', tint: 'topC', see: [1.05, ...all] }, { name: 'Bottom', pick: 'legs', tint: 'legsC', see: [1.25, 1.12, 2.3] }, { name: 'Helmet', pick: 'helmet', tint: 'helmetC', see: [.75, 2.5, 1.85] }, { name: 'Skin', tint: 'skin', see: [.6, 2.1, 1.7] }, { name: 'Hair', tint: 'hair', see: [2.05, 2.2, 1.6] }, { name: 'Shoes', pick: 'shoes', tint: 'shoesC', see: [1.25, .55, 1.6] }, { name: 'Bag', pick: 'bag', tint: 'bagC', see: [2.3, 1.85, 2.1] }] },
   bike: { name: 'Bike', parts: [{ name: 'Frame', tint: 'frame', see: [1.05, ...bike] }, { name: 'Tyres', tint: 'tyres', see: [1.3, ...bike] }, { name: 'Rims', tint: 'rims', see: [1.3, ...bike] }, { name: 'Grips', tint: 'grips', see: [.6, .95, 1.9] }, { name: 'Seat', tint: 'seat', see: [2.1, .85, 1.7] }] }
 };
 export const find = (k, id) => LISTS[k].find(q => q.id === id) ?? LISTS[k][0];
@@ -34,11 +35,11 @@ export const find = (k, id) => LISTS[k].find(q => q.id === id) ?? LISTS[k][0];
 const KITS = ['coral', 'harbour', 'taxi', 'bakery', 'kite', 'dirt', 'night-bus', 'city-crosser'], LIDS = ['white', 'harbour-blue', 'taxi-yellow', 'cream', 'pink', 'lime', 'neon', 'taxi-yellow'];
 const OUTFITS = { coral: 'tee blue long black', harbour: 'tee orange long navy', taxi: 'tee black long grey', bakery: 'tee red long brown', kite: 'tee white long purple', dirt: 'tee brown long dark-brown', 'night-bus': 'tee neon long purple', 'city-crosser': 'tee coral long white', 'grey-hoodie': 'hoodie grey long black', 'white-vest': 'vest white shorts blue', beach: 'tee yellow shorts teal', 'green-hoodie': 'hoodie green long denim', 'red-vest': 'vest red shorts black', 'pink-hoodie': 'hoodie pink shorts navy' };
 export function tidy(save) {
-  const l = { ...save.look ?? { frame: KITS[save.kit], outfit: KITS[save.kit], helmetC: LIDS[save.kit] } }; if (OUTFITS[l.outfit]) [l.top, l.topC, l.legs, l.legsC] = OUTFITS[l.outfit].split(' '); return Object.fromEntries(Object.keys(LISTS).map(k => [k, find(k, l[k]).id]));
+  const l = { skin: 'tan', ...save.look ?? { frame: KITS[save.kit], outfit: KITS[save.kit], helmetC: LIDS[save.kit] } }; if (OUTFITS[l.outfit]) [l.top, l.topC, l.legs, l.legsC] = OUTFITS[l.outfit].split(' '); return Object.fromEntries(Object.keys(LISTS).map(k => [k, find(k, l[k]).id]));
 }
 
 let key, now; // what the model and the colours need to know, kept until something changes
 export function dress(l, who) {
   const k = who + Object.values(l).join(); if (k === key) return now; key = k; const c = q => find(q, l[q]).c;
-  return now = { key, who, top: l.top, legs: l.legs, helmet: l.helmet, shoes: l.shoes, bag: l.bag, c: { frame: c('frame'), tyre: c('tyres'), rims: c('rims'), grip: c('grips'), seat: c('seat'), jersey: c('topC'), pants: c('legsC'), helmet: c('helmetC'), kicks: c('shoesC'), hair: c('hair'), pack: c('bagC') } };
+  return now = { key, who, top: l.top, legs: l.legs, helmet: l.helmet, shoes: l.shoes, bag: l.bag, c: { frame: c('frame'), tyre: c('tyres'), rims: c('rims'), grip: c('grips'), seat: c('seat'), jersey: c('topC'), pants: c('legsC'), helmet: c('helmetC'), kicks: c('shoesC'), hair: c('hair'), tone: c('skin'), pack: c('bagC') } };
 }

@@ -6,7 +6,7 @@ export const MATS = ['road', 'walk', 'curb', 'paint', 'lane', 'grass', 'grass2',
   'roofDark', 'roofLight', 'trim', 'glass', 'metal', 'concrete', 'ride', 'wood', 'leafA', 'leafB', 'trunk', 'accA', 'accB', 'accC', 'dirt', 'lamp',
   'signA', 'signB', 'carA', 'carB', 'carC', 'black', 'skin', 'jersey', 'pants', 'helmet', 'frame', 'rim', 'shoe', 'jersey2', 'jersey3',
   'pedA', 'pedB', 'pedC', 'stone', 'taxi', 'head', 'tail', 'tile', 'base', 'puff', 'skateA', 'skateB', 'sand', 'court', 'jersey4',
-  'tyre', 'rims', 'grip', 'seat', 'kicks', 'hair', 'pack', 'beak', 'candy'];
+  'tyre', 'rims', 'grip', 'seat', 'kicks', 'hair', 'pack', 'beak', 'candy', 'tone'];
 export const M = Object.fromEntries(MATS.map((k, i) => [k, i]));
 // Surface treatments, drawn by the shader.
 export const T = { plain: 0, windows: 1, shop: 2, curtain: 3, asphalt: 5, pavers: 6, grass: 7, slab: 8, wood: 9, roof: 10, tiles: 11, leaf: 12, water: 13, dirt: 14, corr: 15, fall: 16, skate: 17, glow: 19, stripes: 20, parking: 21, leg: 22, mark: 23, skylight: 24, wild: 25 };
