@@ -1,6 +1,6 @@
 # Barspin Bay
 
-A 3D open world BMX game for phones. You ride an island city from a fixed overhead angle, and the camera follows without ever turning. Day looks like golden hour. As night falls the lamps come on, and about half the nights bring rain. A full day takes 12 minutes.
+A 3D open world BMX game for phones. You ride from a fixed overhead angle, and the camera follows without ever turning. There are three maps to choose from. Day looks like golden hour. As night falls the lamps come on, and about half the nights bring rain. A full day takes 12 minutes.
 
 ## Play it
 
@@ -20,20 +20,34 @@ A 3D open world BMX game for phones. You ride an island city from a fixed overhe
 
 Land on a rail to grind it. A trick must finish before the wheels touch. The ring on the ground shows where you will land.
 
-## What is in the city
+Start the same trick again early in a big jump to double it: a second backflip flick makes a double backflip. Doubles need a long way to fall.
 
-16 jobs (races, deliveries and trick jams, some only by day or by night), 20 named gaps, 60 tokens, 24 places and 8 bikes to earn.
+## The maps
+
+Pick one from Maps on the title screen, or from the pause menu. Cred, bikes and settings carry over; gaps, places and tokens are counted for each map. Tap the small round map for the full one, which you can drag, pinch and tap.
+
+| | | Jobs | Gaps | Places | Tokens |
+|---|---|---|---|---|---|
+| Barspin Bay | An island city with a lake, rooftops and a harbour | 16 | 20 | 24 | 60 |
+| Tailwhip Town | A steel town of mega ramps, rooftops, a loop and a quarry. Opens at 2,500 cred | 16 | 22 | 22 | 60 |
+| Mischief Mountain | Forest trails, canyon gaps and jumps past three waterfalls, with a chairlift back up | 13 | 16 | 20 | 60 |
+
+There are 8 bikes to earn. Tailwhip Town adds speed strips, air vents and a loop; the mountain has speed strips before its longest gaps.
 
 ## How it is put together
 
 - `game/` is the whole game: plain JavaScript with three.js included. There is no build step.
-  - `surface.js` is the ground, `city.js` and `centre.js` build the city, `kit.js` has the parts they use.
-  - `ride.js` is the bike, `game.js` the rules, `traffic.js` cars and people, `content.js` jobs, gaps and tokens.
-  - `sky.js` sets the time of day, `shader.js` the look, `view.js` draws it.
+  - `maps.js` lists the maps. Each has a folder in `maps/`: `land.js` (roads, water, hills, colours), `routes.js` (tracks), `content.js` (jobs, gaps, places) and `city.js` (everything you see), plus a picture for the picker in `game/maps/`.
+  - `surface.js` is the ground, and `kit.js` and `streets.js` have the parts the maps are built from.
+  - `ride.js` is the bike, `game.js` the rules, `traffic.js` cars and people.
+  - `sky.js` sets the time of day and weather, `shader.js` the look, `view.js` draws it, `chart.js` draws the full map.
 - `ios/` and `android/` are small apps around it. They add vibration and saving, and never use the network.
+- `icon/make.py` draws the app icon and writes every size.
 - `look-prototypes/` has the three looks the style was chosen from.
 
 ## Checks
+
+Both check Barspin Bay unless told otherwise, for example `MAP=mischief node check-city.mjs` (`bay`, `tailwhip` or `mischief`).
 
 - `node check-city.mjs` rides every course and jumps every gap.
 - `node check-game.mjs` plays every race, runs traffic for five minutes and tests saving.
