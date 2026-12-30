@@ -41,7 +41,8 @@ export class Traffic {
 export class People {
   constructor(n = LAND.people) {
     const G = rng(9), loops = [], seen = new Set(); for (const [i, j, k, l] of LAND.joined || []) { for (let a = i; a <= k; a++) for (let b = j; b <= l; b++) seen.add(a * 100 + b); loops.push([i, j, k, l]); } for (let i = 0; i < NX - 1; i++) for (let j = 0; j < NZ - 1; j++) if (!seen.has(i * 100 + j)) loops.push([i, j, i, j]);
-    this.list = Array.from({ length: n }, (_, i) => { const [a, b, c, d] = loops[Math.floor(G() * loops.length)], o = 2.4 + G() * .8, x0 = RX[a] + HALF + o, z0 = RZ[b] + HALF + o, x1 = RX[c + 1] - HALF - o, z1 = RZ[d + 1] - HALF - o, L = 2 * (x1 - x0 + z1 - z0); return { x0, z0, x1, z1, L, s: G() * L, d: G() < .5 ? 1 : -1, v: 1.2 + G() * .5, k: i % 6, x: 0, z: 0, yaw: 0, off: 0, hop: 0 }; });
+    const walks = LAND.walks || loops.map(([a, b, c, d]) => [RX[a] + HALF, RZ[b] + HALF, RX[c + 1] - HALF, RZ[d + 1] - HALF]);
+    this.list = Array.from({ length: n }, (_, i) => { const [a, b, c, d] = walks[Math.floor(G() * walks.length)], o = 2.4 + G() * .8, x0 = a + o, z0 = b + o, x1 = c - o, z1 = d - o, L = 2 * (x1 - x0 + z1 - z0); return { x0, z0, x1, z1, L, s: G() * L, d: G() < .5 ? 1 : -1, v: 1.2 + G() * .5, k: i % 6, x: 0, z: 0, yaw: 0, off: 0, hop: 0 }; });
   }
   step(dt, r) {
     for (const p of this.list) {

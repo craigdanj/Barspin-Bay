@@ -70,6 +70,10 @@ export class Game {
       } else if (e.t === 'grind') { if (this.inZone()) this.chain([...e.tricks.map(t => t.name), 'Grind'], this.tricks(e.tricks) + 60, 1 + e.tricks.length); }
       else if (e.t === 'grindEnd') { h.boost = Math.min(3, h.boost + e.d * .04); if (this.combo) { this.combo.pts += e.d * 14; this.tell('combo', this.combo); } }
       else if (e.t === 'loop') { h.boost = Math.min(3, h.boost + .5); if (this.inZone()) this.chain(['Loop'], 400, 1); }
+      else if (e.t === 'track') { h.boost = Math.min(3, h.boost + .5); if (this.inZone()) this.chain([e.T.name], e.T.pts, 2); }
+      else if (e.t === 'hoop') { if (this.inZone()) this.chain(['Ring of fire'], 250, 1); }
+      else if (e.t === 'vent' && e.kind === 'bumper') { if (this.inZone()) this.chain(['Bumper'], 90, .5); }
+      else if (e.t === 'vent' && e.kind === 'cannon') { if (this.inZone()) this.chain(['Cannon'], 200, 1); }
       else if (e.t === 'crash' || e.t === 'splash') { if (this.combo) this.tell('lost', this.combo); this.combo = null; }
     }
   }
@@ -94,7 +98,7 @@ export class Game {
     this.heroEvents(); this.traffic.step(dt, [h, ...this.rivals]); this.people.step(dt, h); for (const p of this.people.list) if (p.fresh) { p.fresh = false; this.tell('dodge', p); }
     if (h.y < 1.2 && !this.demo && !h.down) for (const c of this.traffic.cars) { const ex = h.x - c.x, ez = h.z - c.z, f = ex * c.dx + ez * c.dz, s = ex * c.dz - ez * c.dx; if (Math.abs(f) < 2.7 && Math.abs(s) < 1.3 && !h.air) { const side = Math.sign(s) || 1; if (h.v > 9) { h.v = 2; h.crash('car'); } else if (this.age > this.bumpT) { this.bumpT = this.age + .6; this.tell('bump'); } h.x = c.x + c.dx * f + c.dz * side * 1.4; h.z = c.z + c.dz * f - c.dx * side * 1.4; h.v *= .6; } }
     if (this.demo) return;
-    if (this.combo && !h.air && !h.grind && !h.loop) { this.combo.t -= dt; if (this.combo.t <= 0) this.bank(); }
+    if (this.combo && !h.air && !h.grind && !h.loop && !h.track) { this.combo.t -= dt; if (this.combo.t <= 0) this.bank(); }
 
     TOKENS.forEach((t, i) => { if (!t.got && !F.tokens.includes(i) && near(h, t.x, t.z, 2) && Math.abs(h.y + 1 - t.y) < 2.2) { F.tokens.push(i); this.earn(10); h.boost = Math.min(3, h.boost + .34); this.tell('token', { n: F.tokens.length, of: TOKENS.length, t }); this.tell('save'); } });
     SPOTS.forEach((s, i) => { if (!F.spots.includes(i) && near(h, s.x, s.z, 15)) { F.spots.push(i); this.earn(20); this.tell('spot', { spot: s, n: F.spots.length, of: SPOTS.length }); this.tell('save'); } });

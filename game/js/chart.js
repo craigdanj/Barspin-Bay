@@ -6,7 +6,7 @@ import { ROUTES } from './routes.js';
 import { JOBS, SPOTS, GAPS, TOKENS } from './content.js';
 import { DAY, NIGHT } from './sky.js';
 
-const Q = Math.SQRT1_2, FONT = 'Gabarito,ui-rounded,"SF Pro Rounded",system-ui,sans-serif', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const HALFMAP = LAND.half ?? 240, Q = Math.SQRT1_2, FONT = 'Gabarito,ui-rounded,"SF Pro Rounded",system-ui,sans-serif', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const MARK = { race: '⚑', run: '■', jam: '★' };
 
 // Draws the town flat, in metres. The caller sets the scale. fine: also draw what only shows up close.
@@ -41,10 +41,10 @@ export class Chart {
     canvas.addEventListener('keydown', e => { const k = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (k) this.pan(...k); else if (e.key === '+' || e.key === '=') this.zoom(1.4); else if (e.key === '-') this.zoom(1 / 1.4); else return; e.preventDefault(); });
   }
   // The part of the screen the card does not cover, and the zoom that fits the whole map into it
-  size() { const b = this.c.getBoundingClientRect(), side = document.getElementById('card').getBoundingClientRect(); this.W = b.width; this.H = b.height; this.cx = (side.width ? side.left - b.left : b.width) / 2; this.cy = b.height / 2; this.min = Math.min(this.H, this.cx * 2) / 700; }
+  size() { const b = this.c.getBoundingClientRect(), side = document.getElementById('card').getBoundingClientRect(); this.W = b.width; this.H = b.height; this.cx = (side.width ? side.left - b.left : b.width) / 2; this.cy = b.height / 2; this.min = Math.min(this.H, this.cx * 2) / (HALFMAP * 2.92); }
   open(hero) { this.at.clear(); this.picked = null; this.size(); this.s = Math.max(this.min, this.H / 230); this.x = hero.x; this.z = hero.z; this.dirty = true; }
   pan(dx, dy) { this.x -= (dx + dy) * Q / this.s; this.z -= (dy - dx) * Q / this.s; this.hold(); }
-  hold() { const m = 240 * clamp((this.s / this.min - 1) * 1.2, 0, 1); this.x = clamp(this.x, -m, m); this.z = clamp(this.z, -m, m); this.dirty = true; } // zoomed right out, the map sits in the middle
+  hold() { const m = HALFMAP * clamp((this.s / this.min - 1) * 1.2, 0, 1); this.x = clamp(this.x, -m, m); this.z = clamp(this.z, -m, m); this.dirty = true; } // zoomed right out, the map sits in the middle
   // Zoom while the point under the fingers stays put
   zoom(k, px = this.cx, py = this.cy) { const s = clamp(this.s * k, this.min, 9), a = px - this.cx, b = py - this.cy, d = 1 / this.s - 1 / s; this.x += (a + b) * Q * d; this.z += (b - a) * Q * d; this.s = s; this.hold(); }
   put(x, z) { x -= this.x; z -= this.z; return [this.cx + (x - z) * Q * this.s, this.cy + (x + z) * Q * this.s]; }

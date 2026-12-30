@@ -57,7 +57,9 @@ export function heightAt(x, z) {
 
 /* ---------- rails and ledges you can grind ---------- */
 export const RAILS = [];
-export function railLine(a, b) { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); RAILS.push({ a, b, l, dx: dx / l, dz: dz / l, dy: (b[1] - a[1]) / l }); }
+export function railLine(a, b, keep = 0) { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), r = { a, b, l, dx: dx / l, dz: dz / l, dy: (b[1] - a[1]) / l, keep }; RAILS.push(r); return r; }
+// A bent rail: short straight ones that lead into each other. keep: the slowest you can go on it
+export function railPath(pts, keep) { let was = null; for (let i = 0; i < pts.length - 1; i++) { const r = railLine(pts[i], pts[i + 1], keep); if (was) { was.next = r; r.prev = was; } was = r; } }
 // The rail under a bike in the air, if it is close and pointing the right way.
 export function findRail(x, y, z, yaw, reach = 1) {
   const fx = Math.sin(yaw), fz = Math.cos(yaw); let best = null, bd = reach;
@@ -71,9 +73,15 @@ export function findRail(x, y, z, yaw, reach = 1) {
 
 /* ---------- speed strips, air vents and loops ---------- */
 // A strip sets a speed, v. A vent throws the bike up at speed up, and slows it to v so it lands where it should.
+// Vents come in other kinds too. bounce: a trampoline, higher each time. aim: a cannon, which also turns you that way. kick: a bumper that throws you off.
 export const PADS = [], LOOPS = [];
-export const pad = (x, z, w, d, rot, v, up = 0) => PADS.push({ x, z, w, d, rot, v, up, y: heightAt(x, z), c: Math.cos(rot), s: Math.sin(rot) });
+export const pad = (x, z, w, d, rot, v, up = 0, o = {}) => { const p = { x, z, w, d, rot, v, up, y: heightAt(x, z), c: Math.cos(rot), s: Math.sin(rot), ...o }; PADS.push(p); return p; };
 export const padAt = (x, z, y) => { for (const p of PADS) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c - dz * p.s) < p.w / 2 && Math.abs(dx * p.s + dz * p.c) < p.d / 2 && Math.abs(y - p.y) < 1.2) return p; } return null; };
 // A loop is entered at x, z heading yaw. It is a circle of radius r that comes down shift metres to one side.
 export const loop = (x, z, yaw, r, shift) => LOOPS.push({ x, z, r, shift, y: heightAt(x, z), yaw, s: Math.sin(yaw), c: Math.cos(yaw) });
+// A track carries the bike along the frames in l (see tracks.js). v: its usual speed, need: how fast to enter, w: how wide the way in is.
+export const TRACKS = [], HOOPS = [];
+export const track = (name, l, o = {}) => { const t = { name, l, len: l.at(-1).d, v: 15, need: 5, w: 3.4, pts: 400, ...o }; TRACKS.push(t); return t; };
+// A ring to jump through, facing yaw
+export const hoop = (x, y, z, r, yaw) => HOOPS.push({ x, y, z, r, s: Math.sin(yaw), c: Math.cos(yaw) });
 export const LOOP_V = 11; // slower than this and the bike just rolls underneath
