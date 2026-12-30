@@ -83,7 +83,7 @@ export class View {
   /* ---------- one frame ---------- */
   sync(game, dt) {
     const h = game.hero, mt = (this.mt ??= new THREE.Matrix4()), qI = (this.qI ??= new THREE.Quaternion()), P = (this.P ??= new THREE.Vector3()), S = (this.S ??= new THREE.Vector3()), t = this.clock += dt;
-    this.hero.update(h, dt); this.riders.forEach((m, i) => { const r = game.rivals[i], on = Math.hypot(r.x - h.x, r.z - h.z) < 110; m.root.visible = on; if (on) m.update(r, dt); });
+    this.hero.who(game.save.rider); this.hero.update(h, dt); this.riders.forEach((m, i) => { const r = game.rivals[i], on = Math.hypot(r.x - h.x, r.z - h.z) < 110; m.root.visible = on; if (on) m.update(r, dt); });
     game.traffic.cars.forEach((c, i) => { const m = this.carM[i]; m.position.set(c.x, 0, c.z); m.rotation.y = Math.atan2(c.dx, c.dz); }); [...game.traffic.cars].sort((a, b) => (a.x - h.x) ** 2 + (a.z - h.z) ** 2 - (b.x - h.x) ** 2 - (b.z - h.z) ** 2).slice(0, 6).forEach((c, i) => U.uCars.value[i].set(c.x, c.z, c.dx, c.dz));
     game.people.list.forEach((p, i) => { const m = this.pedM[i]; m.visible = Math.abs(p.x - h.x) < 90 && Math.abs(p.z - h.z) < 90; if (m.visible) { m.position.set(p.x, .12 + Math.sin(Math.PI * Math.min(1, p.hop * 2)) * .5, p.z); m.rotation.y = p.yaw; } });
     this.puffs.forEach((q, i) => { if (q.l > 0) { q.l -= dt * 1.7; q.vy -= 5 * dt; q.x += q.vx * dt; q.y = Math.max(q.y + q.vy * dt, .05); q.z += q.vz * dt; } const s = Math.max(0, q.l) * q.s; this.dust.setMatrixAt(i, mt.compose(P.set(q.x, q.y, q.z), qI, S.set(s, s, s))); }); this.dust.instanceMatrix.needsUpdate = true;

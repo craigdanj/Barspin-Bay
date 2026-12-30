@@ -7,7 +7,7 @@ import { LAND, inWater } from './surface.js';
 import { Traffic, People } from './traffic.js';
 import { nightAt, SPEED } from './sky.js';
 
-export const fresh = () => ({ v: 1, cred: 0, jobs: {}, best: {}, gaps: [], spots: [], tokens: [], kit: 0, tod: 16.5, rain: 1, run: 2, seen: {}, set: { sound: true, buzz: true, cam: 1, clock: 'moving', quality: 'auto' } });
+export const fresh = () => ({ v: 1, cred: 0, jobs: {}, best: {}, gaps: [], spots: [], tokens: [], kit: 0, rider: 'm', tod: 16.5, rain: 1, run: 2, seen: {}, set: { sound: true, buzz: true, cam: 1, clock: 'moving', quality: 'auto' } });
 const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
 
 export class Game {

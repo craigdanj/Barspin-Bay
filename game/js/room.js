@@ -25,11 +25,11 @@ export class Room {
   open() { this.yaw = 1.05; this.spin = 0; this.held = false; this.rest = 0; this.rider(true); }
   rider(on) { const m = this.model; this.on = on; m.torso.visible = m.head.visible = on; for (const o of m.L) for (const k of ['th', 'sh', 'ua', 'fa', 'ft', 'hd']) o[k].visible = on; }
   turn(a) { this.yaw += a; this.spin = 0; this.rest = 2.5; }
-  // side: how much of the picture's width, 0 to 1, the list of bikes covers on the right
-  render(kit, dt, side) {
+  // side and foot: how much of the picture, 0 to 1, the list covers on the right and the buttons cover at the bottom
+  render(kit, who, dt, side, foot) {
     if (!this.held) { this.yaw += this.spin * dt; this.spin *= Math.exp(-dt * 3); if (this.rest > 0) this.rest -= dt; else if (!still.matches) this.yaw += dt * .45; }
-    const v = this.view; v.size(); v.clock += dt; const { r, W, H } = v, c = this.cam, tall = this.on ? 3.55 : 2.35, t = Math.tan(Math.PI / 180 * 14), d = Math.max(tall / 2 / t, 3.7 / 2 / t / (W * (1 - side) / H)), mid = Y + TOP + (this.on ? 1.32 : .72);
-    this.pose.yaw = this.yaw; this.stand.rotation.y = this.yaw; this.model.update(this.pose, dt); c.aspect = W / H; c.setViewOffset(W, H, W * side / 2, 0, W, H); c.position.set(0, mid + d * .2, d); c.lookAt(0, mid, 0); c.updateMatrixWorld(true);
+    const v = this.view; v.size(); v.clock += dt; const { r, W, H } = v, c = this.cam, tall = this.on ? 3.3 : 2.2, t = Math.tan(Math.PI / 180 * 14), d = Math.max(tall / 2 / t / (1 - foot), 3.7 / 2 / t / (W * (1 - side) / H)), mid = Y + TOP + (this.on ? 1.36 : .72);
+    this.pose.yaw = this.yaw; this.stand.rotation.y = this.yaw; this.model.who(who); this.model.update(this.pose, dt); c.aspect = W / H; c.setViewOffset(W, H, W * side / 2, H * foot * .5, W, H); c.position.set(0, mid + d * .2, d); c.lookAt(0, mid, 0); c.updateMatrixWorld(true);
     skyAt(16.5, kit, 0).pal.forEach((p, i) => U.uPal.value[i].copy(p)); U.uTime.value = v.clock % 4000; U.uN.value = U.uL.value = U.uWet.value = U.uReflOn.value = U.uClip.value = 0; U.uRefl.value = v.none; U.uSun.value.copy(SUN); U.uSunC.value.fromArray(LIGHT.sunC); U.uSky.value.fromArray(LIGHT.sky); U.uGnd.value.fromArray(LIGHT.gnd); U.uFogN.value = 90; U.uFogF.value = 200;
     r.info.reset(); r.shadowMap.needsUpdate = true; r.setClearColor((this.bg ??= new THREE.Color()).setRGB(...LIGHT.back), 1); r.setRenderTarget(v.rt); r.render(this.scene, c); v.finish(0, 0, 0, 0, 1);
   }
