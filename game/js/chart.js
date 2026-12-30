@@ -54,7 +54,7 @@ export class Chart {
   draw(game) {
     const night = game.night; if (!this.dirty && night === this.wasNight) return; this.dirty = false; this.wasNight = night; this.size(); this.s = Math.max(this.s, this.min);
     const g = this.g, r = Math.min(2.5, devicePixelRatio || 1), W = Math.round(this.W * r), H = Math.round(this.H * r), s = this.s, F = game.found, css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim(), card = css.getPropertyValue('--card').trim(), hot = css.getPropertyValue('--hot').trim(), hotInk = css.getPropertyValue('--hotInk').trim(), gold = '#f4b52e';
-    if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H; } g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = css.getPropertyValue('--sea').trim(); g.fillRect(0, 0, this.W, this.H);
+    if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H; } g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = LAND.beyond?.[+game.night] ?? css.getPropertyValue('--sea').trim(); g.fillRect(0, 0, this.W, this.H);
     g.save(); g.translate(this.cx, this.cy); g.rotate(Math.PI / 4); g.scale(s, s); g.translate(-this.x, -this.z); g.beginPath(); g.rect(-240, -240, 480, 480); g.clip(); ground(g, night, this.foot, s > 1.3); g.restore();
     this.hits = []; const full = [], hit = (kind, i, p) => this.hits.push({ kind, i, p }), disc = (p, rad, fill, edge = card, w = 3) => { g.beginPath(); g.arc(p[0], p[1], rad, 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = w; g.strokeStyle = edge; g.stroke(); };
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
