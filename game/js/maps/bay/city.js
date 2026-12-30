@@ -4,14 +4,13 @@ import { RX as R, WALK, HALF, hasV, hasH, prim, solid, heightAt, inWater, boxDis
 import { EDGE, LONG, longR, BASIN } from './land.js';
 import { nearRoute, ROUTES } from '../../routes.js';
 import { makeKit, carGeo, AMB, COOL } from '../../kit.js';
+import { parts, streets } from '../../streets.js';
 import { centre } from './centre.js';
 
 const PI = Math.PI;
 export function buildCity() {
   const K = makeKit(20), { G, S, W, rr, pick, light, free, tree, rect, ring, strip, block, land, ramp, deck, edge, rail, table, building, house, lamp, pit, bench, umbrella, cart, planter, bin, container, boat, lakeWater, RND } = K;
-  const B = (i, j, i2 = i, j2 = j) => ({ x0: R[i] + HALF, z0: R[j] + HALF, x1: R[i2 + 1] - HALF, z1: R[j2 + 1] - HALF });
-  const lay = (b, m, t, holes) => block(b.x0, b.z0, b.x1, b.z1, m, t, holes);
-  const coping = (cx, cz, w, d, r) => { const p = rect(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, r); p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > .05) S.rod([a[0], WALK + .02, a[1]], [b[0], WALK + .02, b[1]], .11, M.ride, 5); }); };
+  const { B, lay, coping, trail } = parts(K);
 
   centre(K, B);
 
@@ -183,15 +182,6 @@ export function buildCity() {
     umbrella(29, 158); umbrella(29, 176); cart(55, 178); rail([56, .85, 158], [56, .85, 172]);
   }
 
-  // A smooth path laid over a terrain grid, seven points across so it bends with the ground
-  const trail = (t, pts, half, mat, lift, closed) => {
-    const n = pts.length, at = i => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))], row = i => {
-      const p = at(i), a = at(i - 1), b = at(i + 1), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, sx = -(b.z - a.z) / l, sz = (b.x - a.x) / l, e = .3;
-      return Array.from({ length: 7 }, (_, k) => { const u = (k / 3 - 1) * half, x = p.x + sx * u, z = p.z + sz * u, dx = (t.at(x + e, z) - t.at(x - e, z)) / (2 * e), dz = (t.at(x, z + e) - t.at(x, z - e)) / (2 * e), q = Math.hypot(dx, 1, dz); return G.vert([x, t.at(x, z) + lift, z], [-dx / q, 1 / q, -dz / q], mat, 0, 0, 0, T.dirt); });
-    };
-    let last = row(0); for (let i = 1; i < n + (closed ? 1 : 0); i++) { const r = row(i); for (let k = 0; k < 6; k++) G.ix.push(last[k], r[k], last[k + 1], last[k + 1], r[k], r[k + 1]); last = r; }
-  };
-
   /* ---------- Kite Hill ---------- */
   {
     const H = { x: -146, z: 146 }, top = (x, z) => { const t = Math.min(1, Math.max(0, 1 - (Math.hypot(x - H.x, z - H.z) - 7) / 52)); return WALK + 10 * t * t * (3 - 2 * t); }; lay(B(0, 4, 1, 5), null);
@@ -235,20 +225,7 @@ export function buildCity() {
   }
 
   /* ---------- streets, promenade and sea ---------- */
-  const mark = (vert, c, from, to) => {
-    const q = (a0, b0, a1, b1, y, m) => vert ? strip(c + b0, a0, c + b1, a1, y, m, T.mark) : strip(a0, c + b0, a1, c + b1, y, m, T.mark);
-    q(from, -5.8, to, -4.2, .015, M.lane); q(from, 4.2, to, 5.8, .015, M.lane); for (let s = from + 1; s < to - 2; s += 5) q(s, -.09, s + 2.6, .09, .02, M.paint);
-    for (const e of [from - 3.4, to + .6]) for (let k = -5.4; k < 5.2; k += 1.25) q(e, k, e + 2.8, k + .62, .02, M.paint); q(from - .1, .3, from + .25, 4.1, .02, M.paint); q(to - .25, -4.1, to + .1, -.3, .02, M.paint);
-  };
-  const clear = (x, z) => nearRoute(x, z) > 2 && Math.abs(heightAt(x, z) - WALK) < .05;
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) for (const v of [true, false]) {
-    if (!(v ? hasV(i, j) : hasH(i, j))) continue; const c = R[i], a = R[j], b = R[j + 1];
-    if (v) strip(c - 8, a - 6, c + 8, b + 6, 0, M.road, T.asphalt); else strip(a - 6, c - 8, b + 6, c + 8, 0, M.road, T.asphalt);
-    mark(v, c, a + 10, b - 10); const at = (s, o) => v ? [c + o, s] : [s, c + o];
-    for (let s = a + 18; s <= b - 13; s += 19) { const p = at(s, -7), q = at(s + 9, 7); if (clear(...p)) lamp(p[0], p[1], v ? 1 : 0, v ? 0 : 1); if (clear(...q)) lamp(q[0], q[1], v ? -1 : 0, v ? 0 : -1); }
-    for (let s = a + 27; s <= b - 13; s += 19) for (const o of [-7.3, 7.3]) { const p = at(s + (o > 0 ? -8 : 0), o); if (clear(...p) && !inWater(p[0], p[1], 1)) pit(...p); }
-    const h = at(rr(a + 12, b - 12), rr(-3, 3)); G.poly(ring(h[0], h[1], () => .42, 12), [], .018, M.metal, T.mark);
-  }
+  streets(K);
   G.poly(rect(-EDGE, -EDGE, EDGE, EDGE), [rect(-222, -222, 222, 222, 5)], WALK, M.walk, T.pavers); G.skirt(rect(-222, -222, 222, 222, 5), 0, WALK, M.curb, true);
   { const e = EDGE, o = rect(-e, -e, e, e); S.skirt(o, -4, WALK, M.stone); G.ribbon(o, .9, WALK + .02, M.stone, T.mark, 0, true);
     for (const s of [-1, 1]) for (let a = -210; a < 205; a += 23) { for (const v of [0, 1]) { const x = v ? s * 233 : a, z = v ? a : s * 233; if (Math.abs(a % 46) < 23 && s > 0) v ? rail([233.6, .85, a], [233.6, .85, a + 13]) : rail([a, .85, 233.6], [a + 13, .85, 233.6]); else if (nearRoute(x, z) > 4) tree(x, z, rr(.8, 1.1), 0); const l = v ? [s * 229, a + 16] : [a + 16, s * 229]; if (nearRoute(...l) > 3) lamp(l[0], l[1], v ? s : 0, v ? 0 : s); const bx = v ? s * 231 : a + 8, bz = v ? a + 8 : s * 231; bench(bx, bz, v ? s * PI / 2 : s > 0 ? 0 : PI); } }
