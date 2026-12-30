@@ -51,3 +51,5 @@ Both check Barspin Bay unless told otherwise, for example `MAP=mischief node che
 
 - `node check-city.mjs` rides every course and jumps every gap.
 - `node check-game.mjs` plays every race, runs traffic for five minutes and tests saving.
+
+**While testing, everything is open:** `ALL_OPEN` in `game/js/maps.js` opens every map and bike. Set it to `false` before release so they are earned with cred again.
