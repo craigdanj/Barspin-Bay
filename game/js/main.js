@@ -56,14 +56,14 @@ const touch = () => document.body.classList.contains('touch'), TIPS = [['ride', 
 function lesson() { const s = app.game.save.seen, t = TIPS.find(t => !s[t[0]]); if (!t || app.mode !== 'play' || app.game.job) return; ui.hint(t[1](), t[0] === 'job' ? 8 : 60); if (t[0] === 'job') { s.job = 1; app.store(); } }
 function learned(k, ok) { const s = app.game.save.seen; if (!ok || s[k] || app.game.demo) return; s[k] = 1; app.store(); ui.unhint(); setTimeout(lesson, 1300); }
 
-let last = performance.now(), idle = 0;
+let last = performance.now(), idle = 0; const inGarage = () => document.body.dataset.screen === 'garage';
 function tick(dt, show = true) {
-  const g = app.game, h = g.hero, inp = input.read(h, view); if (!app.paused) { h.pedal = inp.yaw !== null; g.update(dt, inp); if (inp.yaw !== null && h.v > 6) learned('ride', 1); }
+  const g = app.game, h = g.hero; if (inGarage()) { ui.time(g.night); if (show) ui.room(dt); return; } const inp = input.read(h, view); if (!app.paused) { h.pedal = inp.yaw !== null; g.update(dt, inp); if (inp.yaw !== null && h.v > 6) learned('ride', 1); }
   ui.time(g.night); if (app.mode === 'map') { ui.chart.draw(g); return; } view.sync(g, app.paused ? 0 : dt); if (app.paused) view.clock += dt * .5; if (app.mode === 'play') ui.hud(g, dt); if (!show) return; const sky = view.render(g); sound.ride(h, sky, dt, app.paused || g.demo);
 }
-function frame(t) { requestAnimationFrame(frame); const raw = (t - last) / 1000; if (app.paused && app.mode !== 'map' && ++idle % 2) return; last = t; tick(Math.min(.05, Math.max(0, raw))); if (!app.paused) perf.watch(raw); }
+function frame(t) { requestAnimationFrame(frame); const raw = (t - last) / 1000; if (app.paused && app.mode !== 'map' && !inGarage() && ++idle % 2) return; last = t; tick(Math.min(.05, Math.max(0, raw))); if (!app.paused && !inGarage()) perf.watch(raw); }
 window.bmxLeave = () => { if (app.mode === 'play') app.pause(); app.store(); };
-window.bmxBack = () => { if (app.mode === 'play') app.pause(); else if (app.mode !== 'title') app.resume(); else if (document.body.dataset.screen === 'sheet') app.title(); else return false; return true; }; // Android's back button: false means leave the game
+window.bmxBack = () => { if (app.mode === 'play') app.pause(); else if (app.mode !== 'title') app.resume(); else if (['sheet', 'garage'].includes(document.body.dataset.screen)) app.title(); else return false; return true; }; // Android's back button: false means leave the game
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bmxLeave(); sound.c?.suspend(); } else sound.c?.resume(); });
 // For checking from the console: run(seconds) advances the game, bench(n) times full frames including the graphics chip.
 window.bmx = { app, view, input, ui, tick, run(sec, inp, until) { const r = input.read; if (inp) input.read = () => typeof inp === 'function' ? inp(app.game.hero) : inp; for (let t = 0; t < sec; t += 1 / 60) { tick(1 / 60, false); if (until?.(app.game)) break; } input.read = r; tick(0); }, bench(n = 60) { const gl = view.r.getContext(), b = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } return +((performance.now() - t) / n).toFixed(2); }, at(x, z, tod, yaw = 0) { const g = app.game; g.hero.put(x, z, yaw, 0); if (tod !== undefined) g.save.tod = tod; view.look.set(x, g.hero.y, z); tick(1 / 60); tick(1 / 60); } };

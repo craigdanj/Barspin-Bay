@@ -12,7 +12,7 @@ const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' };
 export class UI {
   constructor(app, city) {
     this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.saw = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
-    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bMaps', () => this.travel()); on('bBack', () => app.resume()); on('bGo', () => app.go());
+    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bMaps', () => this.travel()); on('bBack', () => app.resume()); on('bGo', () => app.go()); on('bKeep', () => this.back()); on('bRider', () => { const r = app.view.room; r.rider(!r.on); this.garage(this.look); }); this.stand();
     const m = this.chart = new Chart($('chart'), city.foot, p => { this.pick = p; if (p) app.sound.play('tap'); this.card(); }); on('bIn', () => m.zoom(1.5)); on('bOut', () => m.zoom(1 / 1.5)); on('bMe', () => { const h = app.game.hero; m.x = h.x; m.z = h.z; m.zoom(Math.max(1, 1.6 / m.s)); }); addEventListener('resize', () => { m.dirty = true; });
     for (const b of $('layers').children) b.onclick = () => { const k = b.dataset.k; m.show[k] = !m.show[k]; b.setAttribute('aria-pressed', m.show[k]); app.sound.play('tap'); if (this.pick?.kind === k) { this.pick = m.picked = null; this.card(); } m.dirty = true; };
   }
@@ -64,10 +64,20 @@ export class UI {
   row(...l) { const r = el('div', undefined, 'row'); for (const [t, f, main] of l) { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { this.app.sound.play('tap'); f(); }; r.append(b); } return r; }
   pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()], ['Change map', () => this.travel()]]), ['Garage', () => this.garage()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
   back() { const a = this.app; a.game.demo ? a.title() : this.pause(); }
-  garage() {
-    const g = this.app.game, k = el('div', undefined, 'kits'); KITS.forEach((q, i) => { const b = el('button'), s = el('i'); for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } const open = g.save.cred >= q.need; b.append(s, q.name); if (!open) b.append(el('small', `${num(q.need)} cred`)); b.disabled = !open; b.setAttribute('aria-pressed', g.save.kit === i); b.onclick = () => { g.save.kit = i; this.app.store(); this.app.sound.play('token'); this.garage(); }; k.append(b); });
-    this.sheet('Garage', `You have ${num(g.save.cred)} cred. New bikes open as you earn it.`, k, this.row(['Done', () => this.back(), 1]));
+  garage(look = this.app.game.save.kit) { // look: the bike on the stand, which can be one that is still locked
+    const g = this.app.game, room = this.app.view.room, first = document.body.dataset.screen !== 'garage'; this.look = look; if (first) room.open();
+    $('kits').replaceChildren(...KITS.map((q, i) => { const b = el('button'), s = el('i'), open = g.save.cred >= q.need; for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } b.append(s, el('b', q.name), el('small', g.save.kit === i ? 'Riding' : open ? 'Yours' : `${num(q.need)} cred`)); b.setAttribute('aria-pressed', look === i); if (!open) b.className = 'shut'; b.onclick = () => { if (open) { g.save.kit = i; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); this.garage(i); }; return b; }));
+    const q = KITS[look], more = q.need - g.save.cred; $('kName').textContent = q.name; $('kText').textContent = `${more > 0 ? `Opens at ${num(q.need)} cred.` : 'This is your bike.'} You have ${num(g.save.cred)}${more > 0 ? '' : ' cred'}.`; $('bRider').textContent = room.on ? 'Bike only' : 'Show rider'; if (first) $('kits').scrollTop = 0; this.screen('garage');
   }
+  // Drag the stand to turn it
+  stand() {
+    const s = $('spin'), room = () => this.app.view.room; let x = 0, t = 0;
+    s.addEventListener('pointerdown', e => { s.setPointerCapture(e.pointerId); x = e.clientX; t = e.timeStamp; const r = room(); r.held = true; r.spin = 0; });
+    s.addEventListener('pointermove', e => { const r = room(); if (!r.held) return; const a = (e.clientX - x) * .011, d = Math.max(.004, (e.timeStamp - t) / 1000); r.turn(a); r.spin = Math.max(-9, Math.min(9, a / d)); x = e.clientX; t = e.timeStamp; });
+    for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { const r = room(); if (e.timeStamp - t > 80) r.spin = 0; r.held = false; r.rest = 2.5; });
+    s.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); room().turn(d * .25); } });
+  }
+  room(dt) { const b = $('bay'), w = $('stage').clientWidth; this.app.view.room.render(KITS[this.look], dt, Math.min(.6, (w - b.offsetLeft) / w)); }
   settings() {
     const S = this.app.game.save.set, box = el('div', undefined, 'set'), line = (n, k, opts) => { const d = el('div'); for (const [t, v] of opts) { const b = el('button', t); b.setAttribute('aria-pressed', S[k] === v); b.onclick = () => { S[k] = v; this.app.apply(); this.app.store(); this.app.sound.play('tap'); this.settings(); }; d.append(b); } box.append(el('span', n), d); };
     line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['Rainy night', 'night'], ['Clear night', 'clear']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);

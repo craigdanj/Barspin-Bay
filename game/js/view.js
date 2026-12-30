@@ -6,6 +6,7 @@ import { LAND, TERRAIN, heightAt, inWater, level } from './surface.js';
 import { shared as U, material, WORLD, quadVert, brightFrag, blurFrag, finishFrag } from './shader.js';
 import { skyAt } from './sky.js';
 import { RiderModel } from './rider.js';
+import { Room } from './room.js';
 import { JOBS, TOKENS, KITS } from './content.js';
 
 const PITCH = 50 * Math.PI / 180, BACK = new THREE.Vector3(Math.cos(PITCH) / Math.SQRT2, Math.sin(PITCH), Math.cos(PITCH) / Math.SQRT2);
@@ -105,10 +106,14 @@ export class View {
       rcam.position.set(cam.position.x, -cam.position.y, cam.position.z); const u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); rcam.up.set(u.x, -u.y, u.z); rcam.lookAt(p.x, -p.y, p.z); rcam.updateMatrixWorld(true); rcam.projectionMatrix.copy(cam.projectionMatrix); rcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
       U.uTexMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(rcam.projectionMatrix).multiply(rcam.matrixWorldInverse); U.uClip.value = 1; const c = mCity.uniforms.uCut.value; mCity.uniforms.uCut.value = 0; this.water.visible = false; r.setRenderTarget(this.rf); r.setClearColor(bg.setRGB(...s.back), 1); r.render(scene, rcam); this.water.visible = true; U.uClip.value = 0; mCity.uniforms.uCut.value = c; U.uReflOn.value = 1; U.uRefl.value = this.rf.texture;
     }
-    r.setClearColor(bg.setRGB(...s.back).multiplyScalar(.6), 1); r.setRenderTarget(this.rt); r.render(scene, cam);
-    const [b1, b2, b3, b4] = this.b; this.pB.uniforms.tC.value = this.rt.texture; this.pB.uniforms.uRes.value.set(b1.width, b1.height); this.pB.uniforms.uTh.value = 1.1 - .55 * s.n; this.draw(this.pB, b1); const bl = (a, b, x, y) => { const u = this.pBl.uniforms; u.tC.value = a.texture; u.uRes.value.set(b.width, b.height); u.uDir.value.set(x, y); this.draw(this.pBl, b); }; bl(b1, b2, 1, 0); bl(b2, b1, 0, 1); bl(b1, b3, 1, 0); bl(b3, b4, 0, 1); bl(b4, b3, 1.6, 0); bl(b3, b4, 0, 1.6);
-    const f = this.pF.uniforms; f.tC.value = this.rt.texture; f.tB.value = b1.texture; f.tB2.value = b4.texture; f.uRes.value.set(W, H); f.uTime.value = this.clock % 500; f.uPx.value = Math.max(.8, this.dpr * Math.min(1.25, H / this.dpr / 720)); f.uTilt.value = 1; f.uN.value = s.n; f.uRain.value = s.rain; f.uBoost.value = this.boostK; f.uFade.value = this.fade; this.draw(this.pF, null);
+    r.setClearColor(bg.setRGB(...s.back).multiplyScalar(.6), 1); r.setRenderTarget(this.rt); r.render(scene, cam); this.finish(s.n, s.rain, 1, this.boostK, this.fade);
     return s;
+  }
+  get room() { return this.garage ??= new Room(this); } // built the first time someone opens the garage
+  // Glow, film colour and the rest of the finish, from the drawn picture to the screen
+  finish(n, rain, tilt, boost, fade) {
+    const { W, H } = this, [b1, b2, b3, b4] = this.b; this.pB.uniforms.tC.value = this.rt.texture; this.pB.uniforms.uRes.value.set(b1.width, b1.height); this.pB.uniforms.uTh.value = 1.1 - .55 * n; this.draw(this.pB, b1); const bl = (a, b, x, y) => { const u = this.pBl.uniforms; u.tC.value = a.texture; u.uRes.value.set(b.width, b.height); u.uDir.value.set(x, y); this.draw(this.pBl, b); }; bl(b1, b2, 1, 0); bl(b2, b1, 0, 1); bl(b1, b3, 1, 0); bl(b3, b4, 0, 1); bl(b4, b3, 1.6, 0); bl(b3, b4, 0, 1.6);
+    const f = this.pF.uniforms; f.tC.value = this.rt.texture; f.tB.value = b1.texture; f.tB2.value = b4.texture; f.uRes.value.set(W, H); f.uTime.value = this.clock % 500; f.uPx.value = Math.max(.8, this.dpr * Math.min(1.25, H / this.dpr / 720)); f.uTilt.value = tilt; f.uN.value = n; f.uRain.value = rain; f.uBoost.value = boost; f.uFade.value = fade; this.draw(this.pF, null);
   }
   wetView(p, e) { for (const a of [-1, -.5, 0, .5, 1]) for (const b of [-1, -.5, 0, .5, 1]) if (inWater(p.x + a * e, p.z + b * e) && Math.abs(level(p.x + a * e, p.z + b * e)) < 1) return true; return false; }
 }
