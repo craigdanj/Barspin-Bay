@@ -7,8 +7,10 @@ export const LISTS = {
   topC: list([['Blue', '#2340e6'], ['White', '#ffffff'], ['Black', '#1d1f27'], ['Grey', '#8b919c'], ['Orange', '#f59e2b', 100], ['Red', '#d64545', 200], ['Yellow', '#ffd23f', 350], ['Green', '#2f9a5f', 550], ['Teal', '#14a596', 800], ['Brown', '#7a4a2a', 1100], ['Pink', '#f277b0', 1500], ['Purple', '#7c5cff', 2000], ['Neon', '#e8ff4a', 2800], ['Coral', '#ff4a3a', 3600]]),
   legs: list([style('Trousers', 0, 'long'), style('Shorts', 0, 'shorts'), style('Baggy', 300, 'baggy'), style('Knee pads', 900, 'pads')]),
   legsC: list([['Black', '#26242e'], ['Navy', '#2b2f3a'], ['Denim', '#3d5a80'], ['Grey', '#3b3d47', 100], ['Khaki', '#a08a5c', 200], ['Brown', '#5a3d34', 350], ['Blue', '#2f6fd0', 550], ['Teal', '#1f9e96', 800], ['Dark brown', '#2c241f', 1100], ['Purple', '#33254a', 1500], ['Red', '#c93a30', 2200], ['White', '#ffffff', 3200]]),
-  helmet: list([style('BMX', 0, 'bmx'), style('Skate', 200, 'skate'), style('Full face', 1200, 'full')]),
-  helmetC: list([['White', '#ffffff'], ['Black', '#26262e'], ['Red', '#e8402f'], ['Harbour blue', '#0f3d4c', 200], ['Taxi yellow', '#ffc21a', 400], ['Cream', '#fff1d6', 700], ['Blue', '#2f62f0', 1000], ['Pink', '#e84aa7', 1400], ['Lime', '#a4d13c', 2100], ['Neon', '#e8ff4a', 3000]]),
+  helmet: list([style('BMX', 0, 'bmx'), style('Skate', 200, 'skate'), style('Full face', 1200, 'full'),
+    // suits: the colour a silly helmet comes in, until the player picks another
+    ...[['Rubber duck', 600, 'duck', 'taxi-yellow'], ['Traffic cone', 800, 'cone', 'orange'], ['Frog', 1000, 'frog', 'green'], ['Shark', 1600, 'shark', 'grey'], ['Unicorn', 2500, 'unicorn', 'white']].map(([n, need, id, suits]) => [n, null, need, { id, suits }])]),
+  helmetC: list([['White', '#ffffff'], ['Black', '#26262e'], ['Red', '#e8402f'], ['Grey', '#7890a0'], ['Harbour blue', '#0f3d4c', 200], ['Orange', '#ff6a1a', 300], ['Taxi yellow', '#ffc21a', 400], ['Green', '#4fb03c', 550], ['Cream', '#fff1d6', 700], ['Blue', '#2f62f0', 1000], ['Pink', '#e84aa7', 1400], ['Lime', '#a4d13c', 2100], ['Neon', '#e8ff4a', 3000]]),
   hair: list([['Brown', '#6f4c39'], ['Black', '#1f1b1e'], ['Blonde', '#dcb468'], ['Ginger', '#bd5527'], ['Grey', '#aaa7a5'], ['Pink', '#f05fa8', 400], ['Blue', '#3a78e8', 800], ['Green', '#3fb46d', 1200]]),
   shoes: list([style('Low', 0, 'low'), style('High-tops', 250, 'high')]),
   shoesC: list([['White', '#ffffff'], ['Black', '#26262e'], ['Red', '#e8402f', 150], ['Blue', '#2f62f0', 350], ['Yellow', '#ffc21a', 600], ['Teal', '#14b8a6', 900], ['Pink', '#e84aa7', 1500]]),
@@ -23,7 +25,7 @@ export const LISTS = {
 // The Rider menu. see: which way the stand turns, and how much of the model fills the view (centre height and size, in metres)
 const all = [1.36, 3.3], bike = [.78, 2.1];
 export const MENU = {
-  wear: { name: 'Wardrobe', parts: [{ name: 'Top', pick: 'top', tint: 'topC', see: [1.05, ...all] }, { name: 'Bottom', pick: 'legs', tint: 'legsC', see: [1.25, 1.12, 2.3] }, { name: 'Helmet', pick: 'helmet', tint: 'helmetC', see: [.75, 2.35, 1.5] }, { name: 'Hair', tint: 'hair', see: [2.05, 2.2, 1.6] }, { name: 'Shoes', pick: 'shoes', tint: 'shoesC', see: [1.25, .55, 1.6] }, { name: 'Bag', pick: 'bag', tint: 'bagC', see: [2.3, 1.85, 2.1] }] },
+  wear: { name: 'Wardrobe', parts: [{ name: 'Top', pick: 'top', tint: 'topC', see: [1.05, ...all] }, { name: 'Bottom', pick: 'legs', tint: 'legsC', see: [1.25, 1.12, 2.3] }, { name: 'Helmet', pick: 'helmet', tint: 'helmetC', see: [.75, 2.5, 1.85] }, { name: 'Hair', tint: 'hair', see: [2.05, 2.2, 1.6] }, { name: 'Shoes', pick: 'shoes', tint: 'shoesC', see: [1.25, .55, 1.6] }, { name: 'Bag', pick: 'bag', tint: 'bagC', see: [2.3, 1.85, 2.1] }] },
   bike: { name: 'Bike', parts: [{ name: 'Frame', tint: 'frame', see: [1.05, ...bike] }, { name: 'Tyres', tint: 'tyres', see: [1.3, ...bike] }, { name: 'Rims', tint: 'rims', see: [1.3, ...bike] }, { name: 'Grips', tint: 'grips', see: [.6, .95, 1.9] }, { name: 'Seat', tint: 'seat', see: [2.1, .85, 1.7] }] }
 };
 export const find = (k, id) => LISTS[k].find(q => q.id === id) ?? LISTS[k][0];

@@ -70,11 +70,16 @@ export class UI {
     const g = this.app.game, S = g.save, room = this.app.view.room; if (document.body.dataset.screen !== 'rider') { this.trying = { ...S.look }; this.tab = 'wear'; this.part = MENU.wear.parts[0]; this.last = null; room.open(); }
     const { tab, part } = this, go = f => { this.app.sound.play('tap'); this.last = null; f(); this.rider(); this.reveal(); }, chip = (t, on, f) => { const b = el('button', t); b.setAttribute('aria-pressed', on); b.onclick = f; return b; };
     $('kTabs').replaceChildren(...Object.entries(MENU).map(([k, m]) => chip(m.name, k === tab, () => go(() => { this.tab = k; this.part = m.parts[0]; })))); $('kParts').replaceChildren(...MENU[tab].parts.map(p => chip(p.name, p === part, () => go(() => { this.part = p; }))));
-    const option = (k, q) => { const open = isOpen(q, S.cred), b = el('button'); b.setAttribute('aria-pressed', this.trying[k] === q.id); if (!open) b.className = 'shut'; b.onclick = () => { this.trying[k] = q.id; this.last = [k, q.id]; if (open) { S.look[k] = q.id; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); const y = $('kits').scrollTop; this.rider(); $('kits').scrollTop = y; this.more(); }; return b; };
+    const option = (k, q) => { const open = isOpen(q, S.cred), b = el('button'); b.setAttribute('aria-pressed', this.trying[k] === q.id); if (!open) b.className = 'shut'; b.onclick = () => { const set = { [k]: q.id, ...this.suit(k, q) }; Object.assign(this.trying, set); this.last = [k, q.id]; if (open) { Object.assign(S.look, set); this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); const y = $('kits').scrollTop; this.rider(); $('kits').scrollTop = y; this.more(); }; return b; };
     const box = []; if (part.pick) { const d = el('div', undefined, 'kits'); for (const q of LISTS[part.pick]) { const b = option(part.pick, q); b.append(el('b', q.name)); if (b.className) b.append(el('small', `${num(q.need)} cred`)); d.append(b); } box.push(d); }
     if (part.tint && !(part.pick === 'bag' && this.trying.bag === 'none')) { const d = el('div', undefined, 'tints'); for (const q of LISTS[part.tint]) { const b = option(part.tint, q); b.style.setProperty('--c', q.c); b.setAttribute('aria-label', q.name); b.title = q.name; d.append(b); } box.push(d); }
     $('kits').replaceChildren(...box); const k = this.last?.[0] ?? part.tint ?? part.pick, q = find(k, this.trying[k]); $('kText').textContent = isOpen(q, S.cred) ? q.name : `${q.name} opens at ${num(q.need)} cred.`;
     $('who').hidden = tab !== 'wear'; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.w === S.rider); room.rider(tab === 'wear'); room.look(part.see); const first = document.body.dataset.screen !== 'rider'; this.screen('rider'); if (first) this.reveal(); else this.more();
+  }
+  // A silly helmet arrives in its own colour, and the colour from before comes back with a normal one
+  suit(k, q) {
+    const l = this.trying, was = find('helmet', l.helmet); if (k !== 'helmet' || q === was) return {}; if (q.suits) { if (!was.suits) this.plain = l.helmetC; return { helmetC: q.suits }; }
+    return this.plain && l.helmetC === was.suits ? { helmetC: this.plain } : {};
   }
   reveal() { const k = $('kits'), b = k.querySelector('[aria-pressed=true]'); k.scrollTop = b ? b.offsetTop - k.offsetTop - k.clientHeight / 2 + 24 : 0; this.more(); }
   more() { const k = $('kits'); k.classList.toggle('more', k.scrollHeight - k.scrollTop - k.clientHeight > 6); } // fade the list out while there is more below

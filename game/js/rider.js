@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Geo, M, T } from './geo.js';
 import { clamp } from './ride.js';
-import { downhill } from './helmets.js';
+import { downhill, duck, shark, frog, unicorn, cone } from './helmets.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0), t1 = V(), t2 = V(), t3 = V();
 export class RiderModel {
@@ -33,7 +33,7 @@ export class RiderModel {
     this.head = mk(g => g.ball(0, 0, 0, .125, M.skin)); this.lid = pick({
       bmx: mk(g => { g.add(...ball(.168, 0, 6.2832, 0, 1.75, .95, 1, 1.12, .03, -.01), helmet); g.box(0, .075, .17, .2, .022, .13, M.black); for (const x of [-.05, 0, .05]) g.box(x, .15, -.02, .022, .05, .2, M.ride); }),
       skate: mk(g => { g.add(...ball(.172, 0, 6.2832, 0, 1.5, 1, 1.04, 1.1, .025, -.008), helmet); g.add(...ball(.172, front + 1.15, 6.2832 - 2.3, 1.45, .62, 1, 1.04, 1.1, .025, -.008), helmet); for (const x of [-.055, .055]) for (const z of [-.07, .02]) g.box(x, .176, z, .03, .014, .055, M.black); for (const s of [-1, 1]) g.rod([s * .148, -.05, .02], [s * .045, -.125, .06], .009, M.black, 4); }),
-      full: mk(g => downhill(g, helmet))
+      full: mk(g => downhill(g, helmet)), ...Object.fromEntries(Object.entries({ duck, shark, frog, unicorn, cone }).map(([k, f]) => [k, mk(g => f(g, helmet))]))
     }); this.head.add(this.lid);
     // Hair below the helmet: short, or longer with a ponytail that swings
     const cut = (low, w) => mk(g => g.add(new THREE.SphereGeometry(.136, 14, 8, Math.PI * (1.5 - w / 2), Math.PI * w, 1.1, low), new THREE.Matrix4(), hair)); this.men.push(cut(.75, .92)); this.women.push(cut(1.2, .84)); this.pony = mk(g => { g.add(lathe([[0, .01], [.035, -.02], [.066, -.11], [.07, -.21], [.046, -.33], [0, -.44]], 14), new THREE.Matrix4().makeScale(1, 1, .85), hair); g.ball(0, -.02, 0, .046, M.ride); }); this.pony.position.set(0, .0, -.165); this.women.push(this.pony); this.head.add(this.men[1], this.women[1], this.pony);
