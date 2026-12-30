@@ -92,6 +92,7 @@ export class Game {
 
     TOKENS.forEach((t, i) => { if (!t.got && !F.tokens.includes(i) && near(h, t.x, t.z, 2) && Math.abs(h.y + 1 - t.y) < 2.2) { F.tokens.push(i); this.earn(10); h.boost = Math.min(3, h.boost + .34); this.tell('token', { n: F.tokens.length, of: TOKENS.length, t }); this.tell('save'); } });
     SPOTS.forEach((s, i) => { if (!F.spots.includes(i) && near(h, s.x, s.z, 15)) { F.spots.push(i); this.earn(20); this.tell('spot', { spot: s, n: F.spots.length, of: SPOTS.length }); this.tell('save'); } });
+    const L = LAND.chair; if (L && !this.job && !h.air && !h.down && near(h, L.from[0], L.from[1], 2.2)) { h.put(L.to[0], L.to[1], L.yaw, 4); this.combo = null; this.tell('combo', null); this.tell('chair'); } // the chairlift
     if (this.way && near(h, this.way.x, this.way.z, 5)) { this.way = null; this.tell('arrive'); }
 
     const j = this.job;
