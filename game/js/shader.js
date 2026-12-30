@@ -11,7 +11,7 @@ float fbm(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.17;}
 `;
 const vertex = `
 attribute vec4 aM; attribute vec4 aF;
-uniform vec4 uPal[64]; uniform float uTime; uniform mat4 uTexMat;
+uniform vec4 uPal[72]; uniform float uTime; uniform mat4 uTexMat;
 varying vec3 vW; varying vec3 vN; flat varying vec4 vC; varying vec2 vUv; flat varying vec3 vS; varying vec4 vR;
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -34,7 +34,7 @@ void main(){
 }`;
 
 const fragment = `
-layout(location=0) out vec4 oC; uniform vec4 uPal[64];
+layout(location=0) out vec4 oC; uniform vec4 uPal[72];
 uniform float uTime,uCut,uCutR,uClip,uReflOn,uN,uL,uWet,uTaps,uFogN,uFogF; uniform vec3 uFocus,uSun,uSunC,uSky,uGnd,uFog,uHeadP,uHeadD; uniform vec4 uCars[6];
 uniform sampler2D uAO,uLM,uRefl,uGH;
 varying vec3 vW; varying vec3 vN; flat varying vec4 vC; varying vec2 vUv; flat varying vec3 vS; varying vec4 vR;
@@ -149,7 +149,7 @@ void main(){
 
 const V3 = () => ({ value: new THREE.Vector3() }), F = v => ({ value: v });
 export const shared = {
-  uPal: { value: Array.from({ length: 64 }, () => new THREE.Vector4()) }, uTime: F(0), uTexMat: { value: new THREE.Matrix4() }, uCutR: F(4.4), uClip: F(0), uReflOn: F(0), uN: F(0), uL: F(0), uWet: F(0), uTaps: F(8),
+  uPal: { value: Array.from({ length: 72 }, () => new THREE.Vector4()) }, uTime: F(0), uTexMat: { value: new THREE.Matrix4() }, uCutR: F(4.4), uClip: F(0), uReflOn: F(0), uN: F(0), uL: F(0), uWet: F(0), uTaps: F(8),
   uFocus: V3(), uSun: V3(), uSunC: V3(), uSky: V3(), uGnd: V3(), uFog: V3(), uHeadP: V3(), uHeadD: V3(), uCars: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
   uAO: F(null), uLM: F(null), uRefl: F(null), uGH: F(null), uFogN: F(70), uFogF: F(130)
 };

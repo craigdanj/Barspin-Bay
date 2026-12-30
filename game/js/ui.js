@@ -1,7 +1,8 @@
 // Everything drawn over the city: riding display, map, menus and results.
 import { HERE, MAPS, isOpen } from './maps.js';
 import { Chart, ground } from './chart.js';
-import { JOBS, SPOTS, GAPS, TOKENS, KITS } from './content.js';
+import { JOBS, SPOTS, GAPS, TOKENS } from './content.js';
+import { LISTS, MENU, find, dress } from './wardrobe.js';
 import { QUALITY } from './view.js';
 import { TRICKS, BIG, DONE, LATE } from './ride.js';
 
@@ -12,7 +13,7 @@ const KIND = { race: 'Race', run: 'Delivery', jam: 'Trick jam' };
 export class UI {
   constructor(app, city) {
     this.app = app; this.foot = city.foot; this.maps = {}; this.pick = null; this.saw = null; this.mc = $('mini').getContext('2d'); this.hintT = 0;
-    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bGarage', () => this.garage()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bMaps', () => this.travel()); on('bBack', () => app.resume()); on('bGo', () => app.go()); on('bKeep', () => this.back()); for (const b of $('who').children) b.onclick = () => { const w = b.dataset.w; if (w) { app.game.save.rider = w; app.store(); } app.view.room.rider(!!w); app.sound.play('tap'); this.garage(this.look); }; this.stand();
+    const on = (id, f) => $(id).addEventListener('click', () => { app.sound.wake(); app.sound.play('tap'); f(); }); on('bPlay', () => app.play()); on('bRider', () => this.rider()); on('bSet', () => this.settings()); on('bPause', () => app.pause()); on('bMap', () => app.openMap()); on('bMini', () => app.openMap()); on('bMaps', () => this.travel()); on('bBack', () => app.resume()); on('bGo', () => app.go()); on('bKeep', () => this.back()); for (const b of $('who').children) b.onclick = () => { app.game.save.rider = b.dataset.w; app.store(); app.sound.play('tap'); this.rider(); }; $('kits').addEventListener('scroll', () => this.more()); this.stand();
     const m = this.chart = new Chart($('chart'), city.foot, p => { this.pick = p; if (p) app.sound.play('tap'); this.card(); }); on('bIn', () => m.zoom(1.5)); on('bOut', () => m.zoom(1 / 1.5)); on('bMe', () => { const h = app.game.hero; m.x = h.x; m.z = h.z; m.zoom(Math.max(1, 1.6 / m.s)); }); addEventListener('resize', () => { m.dirty = true; });
     for (const b of $('layers').children) b.onclick = () => { const k = b.dataset.k; m.show[k] = !m.show[k]; b.setAttribute('aria-pressed', m.show[k]); app.sound.play('tap'); if (this.pick?.kind === k) { this.pick = m.picked = null; this.card(); } m.dirty = true; };
   }
@@ -62,13 +63,21 @@ export class UI {
   /* ---------- sheets ---------- */
   sheet(title, text, ...kids) { const b = document.querySelector('#sheet .box'); b.replaceChildren(el('h2', title)); if (text) b.append(el('p', text)); b.append(...kids); b.scrollTop = 0; this.screen('sheet'); }
   row(...l) { const r = el('div', undefined, 'row'); for (const [t, f, main] of l) { const b = el('button', t, main ? 'main' : ''); b.onclick = () => { this.app.sound.play('tap'); f(); }; r.append(b); } return r; }
-  pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()], ['Change map', () => this.travel()]]), ['Garage', () => this.garage()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
+  pause() { const a = this.app, g = a.game, s = this.stats(g); s.style.marginTop = '12px'; this.sheet(g.job ? g.job.name : 'Paused', g.job ? g.job.text : null, s, this.row(['Keep riding', () => a.resume(), 1], ...(g.job ? [['Give up the job', () => { g.quit(); a.resume(); }]] : [['Map', () => a.openMap()], ['Change map', () => this.travel()]]), ['Rider', () => this.rider()], ['Settings', () => this.settings()], ['Title screen', () => a.title()])); }
   back() { const a = this.app; a.game.demo ? a.title() : this.pause(); }
-  garage(look = this.app.game.save.kit) { // look: the bike on the stand, which can be one that is still locked
-    const g = this.app.game, room = this.app.view.room, first = document.body.dataset.screen !== 'garage'; this.look = look; if (first) room.open();
-    $('kits').replaceChildren(...KITS.map((q, i) => { const b = el('button'), s = el('i'), open = isOpen(q, g.save.cred); for (const c of [q.frame, q.jersey, q.helmet, q.pants]) { const u = el('u'); u.style.background = c; s.append(u); } b.append(s, el('b', q.name), el('small', g.save.kit === i ? 'Riding' : open ? 'Yours' : `${num(q.need)} cred`)); b.setAttribute('aria-pressed', look === i); if (!open) b.className = 'shut'; b.onclick = () => { if (open) { g.save.kit = i; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); this.garage(i); }; return b; }));
-    const q = KITS[look], open = isOpen(q, g.save.cred); $('kName').textContent = q.name; $('kText').textContent = `${!open ? `Opens at ${num(q.need)} cred.` : 'This is your bike.'} You have ${num(g.save.cred)}${open ? ' cred' : ''}.`; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.w === (room.on ? g.save.rider : '')); if (first) $('kits').scrollTop = 0; this.screen('garage');
+  // The Rider menu: the wardrobe and the bike. `trying` is what the stand shows, which can include things that are still locked.
+  rider() {
+    const g = this.app.game, S = g.save, room = this.app.view.room; if (document.body.dataset.screen !== 'rider') { this.trying = { ...S.look }; this.tab = 'wear'; this.part = MENU.wear.parts[0]; this.last = null; room.open(); }
+    const { tab, part } = this, go = f => { this.app.sound.play('tap'); this.last = null; f(); this.rider(); this.reveal(); }, chip = (t, on, f) => { const b = el('button', t); b.setAttribute('aria-pressed', on); b.onclick = f; return b; };
+    $('kTabs').replaceChildren(...Object.entries(MENU).map(([k, m]) => chip(m.name, k === tab, () => go(() => { this.tab = k; this.part = m.parts[0]; })))); $('kParts').replaceChildren(...MENU[tab].parts.map(p => chip(p.name, p === part, () => go(() => { this.part = p; }))));
+    const option = (k, q) => { const open = isOpen(q, S.cred), b = el('button'); b.setAttribute('aria-pressed', this.trying[k] === q.id); if (!open) b.className = 'shut'; b.onclick = () => { this.trying[k] = q.id; this.last = [k, q.id]; if (open) { S.look[k] = q.id; this.app.store(); } this.app.sound.play(open ? 'token' : 'tap'); const y = $('kits').scrollTop; this.rider(); $('kits').scrollTop = y; this.more(); }; return b; };
+    const box = []; if (part.pick) { const d = el('div', undefined, 'kits' + (part.pick === 'outfit' ? '' : ' plain')); for (const q of LISTS[part.pick]) { const b = option(part.pick, q); if (q.c) { const i = el('i'); for (const c of q.c) { const u = el('u'); u.style.background = c; i.append(u); } b.append(i); } b.append(el('b', q.name)); if (b.className) b.append(el('small', `${num(q.need)} cred`)); d.append(b); } box.push(d); }
+    if (part.tint && !(part.pick === 'bag' && this.trying.bag === 'none')) { const d = el('div', undefined, 'tints'); for (const q of LISTS[part.tint]) { const b = option(part.tint, q); b.style.setProperty('--c', q.c); b.setAttribute('aria-label', q.name); b.title = q.name; d.append(b); } box.push(d); }
+    $('kits').replaceChildren(...box); const k = this.last?.[0] ?? part.tint ?? part.pick, q = find(k, this.trying[k]); $('kText').textContent = isOpen(q, S.cred) ? q.name : `${q.name} opens at ${num(q.need)} cred.`;
+    $('who').hidden = tab !== 'wear'; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.w === S.rider); room.rider(tab === 'wear'); room.look(part.see); const first = document.body.dataset.screen !== 'rider'; this.screen('rider'); if (first) this.reveal(); else this.more();
   }
+  reveal() { const k = $('kits'), b = k.querySelector('[aria-pressed=true]'); k.scrollTop = b ? b.offsetTop - k.offsetTop - k.clientHeight / 2 + 24 : 0; this.more(); }
+  more() { const k = $('kits'); k.classList.toggle('more', k.scrollHeight - k.scrollTop - k.clientHeight > 6); } // fade the list out while there is more below
   // Drag the stand to turn it
   stand() {
     const s = $('spin'), room = () => this.app.view.room; let x = 0, t = 0;
@@ -77,7 +86,7 @@ export class UI {
     for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { const r = room(); if (e.timeStamp - t > 80) r.spin = 0; r.held = false; r.rest = 2.5; });
     s.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); room().turn(d * .25); } });
   }
-  room(dt) { const b = $('bay'), s = $('stage'), w = s.clientWidth, h = s.clientHeight; this.app.view.room.render(KITS[this.look], this.app.game.save.rider, dt, Math.min(.6, (w - b.offsetLeft) / w), Math.min(.25, (h - $('who').offsetTop) / h)); }
+  room(dt) { const b = $('bay'), s = $('stage'), w = s.clientWidth, h = s.clientHeight; this.app.view.room.render(dress(this.trying, this.app.game.save.rider), dt, Math.min(.6, (w - b.offsetLeft) / w), Math.min(.25, 66 / h)); }
   settings() {
     const S = this.app.game.save.set, box = el('div', undefined, 'set'), line = (n, k, opts) => { const d = el('div'); for (const [t, v] of opts) { const b = el('button', t); b.setAttribute('aria-pressed', S[k] === v); b.onclick = () => { S[k] = v; this.app.apply(); this.app.store(); this.app.sound.play('tap'); this.settings(); }; d.append(b); } box.append(el('span', n), d); };
     line('Time of day', 'clock', [['Moving', 'moving'], ['Golden hour', 'day'], ['Rainy night', 'night'], ['Clear night', 'clear']]); line('Camera', 'cam', [['Close', 0], ['Normal', 1], ['Far', 2]]); line('Sound', 'sound', [['On', true], ['Off', false]]); if (this.app.canBuzz) line('Vibration', 'buzz', [['On', true], ['Off', false]]); line('Graphics', 'quality', [['Auto', 'auto'], ...Object.keys(QUALITY).map(k => [k[0].toUpperCase() + k.slice(1), k])]);

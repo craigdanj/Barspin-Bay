@@ -1,7 +1,7 @@
 // Plays the rules without graphics: every race with a rider holding the autopilot line, traffic for five minutes, and saving.
 import { buildCity } from './game/js/city.js';
 import { Game } from './game/js/game.js';
-import { JOBS, KITS } from './game/js/content.js';
+import { JOBS } from './game/js/content.js'; import { LISTS, MENU, tidy, dress } from './game/js/wardrobe.js';
 buildCity(); let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const log = []; const g = new Game(null, (t, d) => log.push([t, d])); for (let i = 0; i < 60 * 60; i++) g.update(1 / 60, { yaw: null, v: 0 });
 const crash = log.filter(e => ['crash', 'splash', 'bump'].includes(e[0])); console.log('demo minute:', log.filter(e => e[0] === 'land').length, 'landings,', crash.length, 'mishaps'); if (crash.length) fail('demo rider had trouble');
@@ -27,5 +27,9 @@ import { LAND, PADS, LOOPS } from './game/js/surface.js';
 // The clock comes round again, and nights are a mix of rain and clear
 { const w = new Game(null, () => {}); w.demo = false; w.sim = () => {}; w.heroEvents = () => {}; w.traffic.step = w.people.step = () => {}; let dawns = 0, dark = 0, nights = '', was = w.night; for (let i = 0; i < 720 * 40 * 10; i++) { w.update(.1, null); const n = w.night; dark += n; if (n && !was) nights += w.wx > .5 ? 'R' : 'c'; if (!n && was) dawns++; was = n; }
   console.log(`40 days: ${dawns} dawns, nights ${nights}, ${(dark / 10 / 40 / 60).toFixed(1)} min of dark in each 12 min day`); if (dawns < 39 || /RRR|ccc/.test(nights) || !/R/.test(nights) || !/c/.test(nights)) fail('weather or clock is stuck'); }
-const again = new Game(JSON.parse(JSON.stringify(g.save)), () => {}); if (again.save.cred !== g.save.cred || again.won !== g.won) fail('save lost something'); console.log('cred', g.save.cred, 'kits', KITS.filter(k => g.save.cred >= k.need).length);
+const again = new Game(JSON.parse(JSON.stringify(g.save)), () => {}); if (again.save.cred !== g.save.cred || again.won !== g.won) fail('save lost something'); console.log('cred', g.save.cred);
+// The wardrobe: every option can be worn, ids are not repeated, and an old save keeps the bike and clothes it had
+{ let n = 0; const base = tidy({}); for (const [k, l] of Object.entries(LISTS)) { if (new Set(l.map(q => q.id)).size !== l.length) fail(k + ' repeats an id'); if (l[0].need) fail(k + ' has nothing free'); for (const q of l) { n++; for (const who of ['m', 'f']) { const d = dress({ ...base, [k]: q.id }, who); if (Object.values(d.c).some(c => !/^#[0-9a-f]{6}$/.test(c))) fail(`${k} ${q.id} has no colour`); } } }
+  const old = tidy({ kit: 2 }), junk = tidy({ look: { frame: 'gone', hair: 'pink' } }); if (old.frame !== 'taxi' || old.outfit !== 'taxi' || old.helmetC !== 'taxi-yellow') fail('old save lost its bike'); if (junk.frame !== 'coral' || junk.hair !== 'pink') fail('a look with a missing part broke');
+  for (const p of Object.values(MENU).flatMap(m => m.parts)) for (const k of [p.pick, p.tint]) if (k && !LISTS[k]) fail(`menu part ${p.name} is empty`); console.log(n, 'things to wear and fit'); }
 console.log(bad ? `${bad} problems` : 'All good'); process.exit(bad ? 1 : 0);

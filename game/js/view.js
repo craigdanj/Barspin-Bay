@@ -7,7 +7,8 @@ import { shared as U, material, WORLD, quadVert, brightFrag, blurFrag, finishFra
 import { skyAt } from './sky.js';
 import { RiderModel } from './rider.js';
 import { Room } from './room.js';
-import { JOBS, TOKENS, KITS } from './content.js';
+import { JOBS, TOKENS } from './content.js';
+import { dress } from './wardrobe.js';
 
 const PITCH = 50 * Math.PI / 180, BACK = new THREE.Vector3(Math.cos(PITCH) / Math.SQRT2, Math.sin(PITCH), Math.cos(PITCH) / Math.SQRT2);
 export const QUALITY = { high: { dpr: 2, refl: 2, taps: 10, shadow: 2048, aa: 4 }, medium: { dpr: 1.6, refl: 2, taps: 7, shadow: 1536, aa: 4 }, low: { dpr: 1.15, refl: 4, taps: 4, shadow: 1024, aa: 2 } };
@@ -49,7 +50,7 @@ export class View {
     const m = LAND.hills ? WORLD : 1, hd = new Uint16Array(m * m); if (m > 1) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) hd[j * m + i] = THREE.DataUtils.toHalfFloat(TERRAIN[0].at(i + .5 - m / 2, j + .5 - m / 2)); const ht = new THREE.DataTexture(hd, m, m, THREE.RedFormat, THREE.HalfFloatType); ht.unpackAlignment = 2; ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true; U.uGH.value = ht;
   }
   actors(city) {
-    this.hero = new RiderModel(this.mAct); this.scene.add(this.hero.root); this.riders = [[M.jersey2, M.accC], [M.jersey3, M.accB], [M.jersey4, M.trim]].map(([jersey, frame]) => { const m = new RiderModel(this.mCity, { jersey, frame, helmet: M.trim, pants: M.black }); this.scene.add(m.root); return m; });
+    this.hero = new RiderModel(this.mAct); this.scene.add(this.hero.root); this.riders = [[M.jersey2, M.accC], [M.jersey3, M.accB], [M.jersey4, M.trim]].map(([jersey, frame]) => { const m = new RiderModel(this.mCity, { jersey, frame, helmet: M.trim, pants: M.black, tyre: M.black, rims: M.rim, grip: M.ride, seat: M.black, kicks: M.shoe, hair: M.trunk, pack: M.black }); this.scene.add(m.root); return m; });
     const cars = [M.carA, M.taxi, M.carB, M.carC].flatMap(m => [0, 1].map(van => { const g = new Geo(); carGeo(g, m, 0, 0, 0, 0, van && m !== M.taxi); return g.build(); })); this.carM = Array.from({ length: LAND.cars }, (_, i) => this.put(cars[i * 5 % 8], this.mCity, true));
     const ped = Array.from({ length: 6 }, (_, i) => { const g = new Geo(), top = [M.pedA, M.pedB, M.pedC, M.accB, M.accA, M.trim][i], bot = [M.black, M.pedB, M.accC][i % 3]; for (const s of [1, -1]) { const at = g.f.length; g.cyl(-.11 * s, 0, 0, .09, .11, .85, bot, { seg: 6, type: T.leg, seed: i * .37 }); for (let k = at; k < g.f.length; k += 4) g.f[k] = s; } g.cyl(0, .8, 0, .2, .25, .68, top, { seg: 9 }); g.ball(0, 1.7, 0, .17, M.skin); g.ball(0, 1.77, -.03, .175, i % 3 ? M.black : top, { sy: .8 }); return g.build(); }); this.pedM = Array.from({ length: LAND.people }, (_, i) => { const m = this.put(ped[i % 6], this.mCity, true); m.scale.setScalar(1.25); return m; });
     // Reading aids: landing ring, goals, job rings, tokens, trail and dust
@@ -83,7 +84,7 @@ export class View {
   /* ---------- one frame ---------- */
   sync(game, dt) {
     const h = game.hero, mt = (this.mt ??= new THREE.Matrix4()), qI = (this.qI ??= new THREE.Quaternion()), P = (this.P ??= new THREE.Vector3()), S = (this.S ??= new THREE.Vector3()), t = this.clock += dt;
-    this.hero.who(game.save.rider); this.hero.update(h, dt); this.riders.forEach((m, i) => { const r = game.rivals[i], on = Math.hypot(r.x - h.x, r.z - h.z) < 110; m.root.visible = on; if (on) m.update(r, dt); });
+    this.hero.wear(dress(game.save.look, game.save.rider)); this.hero.update(h, dt); this.riders.forEach((m, i) => { const r = game.rivals[i], on = Math.hypot(r.x - h.x, r.z - h.z) < 110; m.root.visible = on; if (on) m.update(r, dt); });
     game.traffic.cars.forEach((c, i) => { const m = this.carM[i]; m.position.set(c.x, 0, c.z); m.rotation.y = Math.atan2(c.dx, c.dz); }); [...game.traffic.cars].sort((a, b) => (a.x - h.x) ** 2 + (a.z - h.z) ** 2 - (b.x - h.x) ** 2 - (b.z - h.z) ** 2).slice(0, 6).forEach((c, i) => U.uCars.value[i].set(c.x, c.z, c.dx, c.dz));
     game.people.list.forEach((p, i) => { const m = this.pedM[i]; m.visible = Math.abs(p.x - h.x) < 90 && Math.abs(p.z - h.z) < 90; if (m.visible) { m.position.set(p.x, .12 + Math.sin(Math.PI * Math.min(1, p.hop * 2)) * .5, p.z); m.rotation.y = p.yaw; } });
     this.puffs.forEach((q, i) => { if (q.l > 0) { q.l -= dt * 1.7; q.vy -= 5 * dt; q.x += q.vx * dt; q.y = Math.max(q.y + q.vy * dt, .05); q.z += q.vz * dt; } const s = Math.max(0, q.l) * q.s; this.dust.setMatrixAt(i, mt.compose(P.set(q.x, q.y, q.z), qI, S.set(s, s, s))); }); this.dust.instanceMatrix.needsUpdate = true;
@@ -98,7 +99,7 @@ export class View {
     if (dt) this.fade += (1 - this.fade) * Math.min(1, dt * 2.6); this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
   }
   render(game) {
-    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, ext } = this.aim(), s = skyAt(game.tod, KITS[game.save.kit], game.wet); r.info.reset();
+    this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, ext } = this.aim(), s = skyAt(game.tod, dress(game.save.look, game.save.rider), game.wet); r.info.reset();
     s.pal.forEach((c, i) => U.uPal.value[i].copy(c)); U.uTime.value = this.clock % 4000; U.uN.value = s.n; U.uL.value = s.lamps; U.uWet.value = s.wet; U.uSun.value.copy(s.sun); U.uSunC.value.fromArray(s.sunC); U.uSky.value.fromArray(s.sky); U.uGnd.value.fromArray(s.gnd); U.uFog.value.fromArray(s.fog); mCity.uniforms.uCut.value = 1;
     const L = this.sun, sc = L.shadow.camera, far = Math.max(210, ext * 1.7), tx = ext * 8 / this.q.shadow; if (Math.abs(sc.right - ext) > .01) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = far * 2.3; sc.updateProjectionMatrix(); } const sp = p.clone(); sp.x = Math.round(sp.x / tx) * tx; sp.z = Math.round(sp.z / tx) * tx; L.target.position.copy(sp); L.position.copy(sp).addScaledVector(s.sun, far); L.target.updateMatrixWorld(); r.shadowMap.needsUpdate = true;
     const bg = (this.bg ??= new THREE.Color()); U.uReflOn.value = 0; U.uRefl.value = this.none;
@@ -109,7 +110,7 @@ export class View {
     r.setClearColor(bg.setRGB(...s.back).multiplyScalar(.6), 1); r.setRenderTarget(this.rt); r.render(scene, cam); this.finish(s.n, s.rain, 1, this.boostK, this.fade);
     return s;
   }
-  get room() { return this.garage ??= new Room(this); } // built the first time someone opens the garage
+  get room() { return this.stand ??= new Room(this); } // built the first time someone opens the Rider menu
   // Glow, film colour and the rest of the finish, from the drawn picture to the screen
   finish(n, rain, tilt, boost, fade) {
     const { W, H } = this, [b1, b2, b3, b4] = this.b; this.pB.uniforms.tC.value = this.rt.texture; this.pB.uniforms.uRes.value.set(b1.width, b1.height); this.pB.uniforms.uTh.value = 1.1 - .55 * n; this.draw(this.pB, b1); const bl = (a, b, x, y) => { const u = this.pBl.uniforms; u.tC.value = a.texture; u.uRes.value.set(b.width, b.height); u.uDir.value.set(x, y); this.draw(this.pBl, b); }; bl(b1, b2, 1, 0); bl(b2, b1, 0, 1); bl(b1, b3, 1, 0); bl(b3, b4, 0, 1); bl(b4, b3, 1.6, 0); bl(b3, b4, 0, 1.6);

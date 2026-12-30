@@ -1,18 +1,19 @@
 // The rules: scoring, jobs, races, finding things and saving. No graphics or sound here; it only reports what happened.
 import { Ride, TRICKS } from './ride.js';
 import { ROUTES, FIRST } from './routes.js';
-import { MAP, MAPS } from './maps.js';
-import { SPOTS, GAPS, JOBS, TOKENS, KITS, placeTokens } from './content.js';
+import { MAP, MAPS, isOpen } from './maps.js';
+import { LISTS, tidy } from './wardrobe.js';
+import { SPOTS, GAPS, JOBS, TOKENS, placeTokens } from './content.js';
 import { LAND, inWater } from './surface.js';
 import { Traffic, People } from './traffic.js';
 import { nightAt, SPEED } from './sky.js';
 
-export const fresh = () => ({ v: 1, cred: 0, jobs: {}, best: {}, gaps: [], spots: [], tokens: [], kit: 0, rider: 'm', tod: 16.5, rain: 1, run: 2, seen: {}, set: { sound: true, buzz: true, cam: 1, clock: 'moving', quality: 'auto' } });
+export const fresh = () => ({ v: 1, cred: 0, jobs: {}, best: {}, gaps: [], spots: [], tokens: [], rider: 'm', tod: 16.5, rain: 1, run: 2, seen: {}, set: { sound: true, buzz: true, cam: 1, clock: 'moving', quality: 'auto' } });
 const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
 
 export class Game {
   constructor(save, tell) {
-    const f = fresh(); this.save = { ...f, ...save, set: { ...f.set, ...save?.set } }; this.save.map = MAP;
+    const f = fresh(); this.save = { ...f, ...save, set: { ...f.set, ...save?.set } }; this.save.map = MAP; this.save.look = tidy(this.save);
     // What has been found on this map. Barspin Bay's lists sit in the save itself, where they were before there were other maps.
     this.found = MAP === 'bay' ? this.save : ((this.save.maps ??= {})[MAP] ??= { gaps: [], spots: [], tokens: [] }); this.tell = tell; placeTokens();
     this.hero = new Ride(FIRST, FIRST.length - LAND.demo); this.hero.demo = true; this.demo = true;
@@ -25,7 +26,9 @@ export class Game {
   get night() { return nightAt(this.tod) > .5; }
   get rainy() { const c = this.save.set.clock; return c === 'night' ? 1 : c === 'clear' ? 0 : this.save.rain; }
   get won() { return JOBS.filter(j => (this.save.jobs[j.id] || 0) >= .5).length; }
-  earn(n) { const before = KITS.filter(k => this.save.cred >= k.need).length; const maps = MAPS.filter(m => this.save.cred >= m.need).length; this.save.cred += n; const more = MAPS.filter(m => this.save.cred >= m.need); if (more.length > maps) this.tell('map', more.at(-1)); if (KITS.filter(k => this.save.cred >= k.need).length > before) this.tell('kit', KITS[before]); }
+  earn(n) { // and say so when it opens a map or something in the Rider menu
+    const was = this.save.cred, now = this.save.cred += n, fresh = l => l.filter(q => !isOpen(q, was) && isOpen(q, now)), map = fresh(MAPS), gear = Object.values(LISTS).flatMap(fresh); if (map.length) this.tell('map', map.at(-1)); if (gear.length) this.tell('gear', { n: gear.length });
+  }
   start() { this.demo = this.hero.demo = false; this.hero.put(...LAND.start, 0); this.hero.boost = 1; this.combo = null; this.score = 0; }
   canStart(j) { return (!j.when || (j.when === 'night') === this.night) && this.won >= (j.need || 0); }
 
