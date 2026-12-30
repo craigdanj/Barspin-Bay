@@ -1,4 +1,4 @@
-// Pandemonium Park: named places, gaps to jump, jobs and tokens.
+// Pandamonium Park: named places, gaps to jump, jobs and tokens.
 export const SPOTS = [
   ['The plaza', 8, 16], ['Duck pond', -76, -118], ['Under the tower', -140, -118], ['Tea stop', -60, -86], ['The big top', 14, -124], ['The bullseye', 80, -140], ['Octopus head', 85, -70], ['The big wheel', 140, -128], ['The spine', 74, 38], ['Volcano track', 66, 88], ['Serpent lagoon', 104, 70], ['Pinball table', 58, 126], ['Bounce house', -20, 118], ['Shark pipe', -38, 92], ['Globe of death', -34, 36], ['Coaster station', -122, 160], ['Loop lane', -78, -14], ['Snack bar', -32, -62], ['Back lot', 128, 148], ['Sea view', 164, -100]
 ].map(([name, x, z]) => ({ name, x, z }));
@@ -26,7 +26,7 @@ export const GAPS = [
 ];
 
 export const JOBS = [
-  { id: 'p-lap', kind: 'race', name: 'Pandemonium lap', route: 'lap', at: 6, laps: 1, pay: 500, text: 'Through the shark, round three loops and over the snack bar.' },
+  { id: 'p-lap', kind: 'race', name: 'Pandamonium lap', route: 'lap', at: 6, laps: 1, pay: 500, text: 'Through the shark, round three loops and over the snack bar.' },
   { id: 'p-pump', kind: 'race', name: 'Volcano sprint', route: 'pump', at: 2, laps: 3, pay: 350, text: 'Three laps of rollers and berms round the volcano.' },
   { id: 'p-coast', kind: 'race', name: 'Boardwalk dash', route: 'coast', at: 2, laps: 0, pay: 400, text: 'Flat out along two sides of the island.' },
   { id: 'p-octo', kind: 'race', name: 'Eight arms', route: 'octo', at: 2, laps: 2, pay: 350, when: 'night', text: 'In by one arm, over the head and out by another. Twice.' },

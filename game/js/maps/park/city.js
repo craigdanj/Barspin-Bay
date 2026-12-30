@@ -1,4 +1,4 @@
-// Builds Pandemonium Park. Tall things stand towards the back of the island, so they rarely hide a rider.
+// Builds Pandamonium Park. Tall things stand towards the back of the island, so they rarely hide a rider.
 import { M, T } from '../../geo.js';
 import { WALK, prim, solid, heightAt } from '../../surface.js';
 import { OCTO, ARMS, octoY, armIn } from './octopus.js';

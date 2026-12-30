@@ -1,4 +1,4 @@
-// Pandemonium Park's riding lines.
+// Pandamonium Park's riding lines.
 import { makeRoute, arc } from '../../line.js';
 import { ARMS, OCTO } from './octopus.js';
 

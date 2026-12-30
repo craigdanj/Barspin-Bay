@@ -1,4 +1,4 @@
-// The lie of the land in Pandemonium Park: an island amusement park that riders have taken over.
+// The lie of the land in Pandamonium Park: an island amusement park that riders have taken over.
 import { boxDist } from '../../shape.js';
 import { ROUTES } from './routes.js';
 import { ARMS, OCTO } from './octopus.js';
