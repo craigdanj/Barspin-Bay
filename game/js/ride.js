@@ -1,5 +1,5 @@
 // Riding physics on the height field, plus the autopilot that other riders use.
-import { LAND, heightAt, inWater, islet, sunk, findRail } from './surface.js';
+import { LAND, heightAt, inWater, islet, sunk, findRail, PADS, padAt, LOOPS, LOOP_V } from './surface.js';
 
 export const G = 12.5, HOP = 4.9, TOP = 12.5, BOOST = 17;
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -23,7 +23,7 @@ export class Ride {
     const n = this.route.length; i = this.route.closed ? (i % n + n) % n : clamp(i, 0, n - 3); const p = this.route[i], q = this.route[(i + 2) % n];
     this.i = i; this.put(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z), 5);
   }
-  put(x, z, yaw, v = 0) { Object.assign(this, { x, z, y: heightAt(x, z), yaw, v, vy: 0, air: false, airT: 0, trick: null, tt: 0, sink: 0, down: 0, steer: 0, pitch: 0, roll: 0, squash: 0, grind: null, noRail: 0, done: [], ps: 0, st: 0, from: [x, z], safe: { x, z, yaw } }); }
+  put(x, z, yaw, v = 0) { Object.assign(this, { x, z, y: heightAt(x, z), yaw, v, vy: 0, air: false, airT: 0, trick: null, tt: 0, sink: 0, down: 0, steer: 0, pitch: 0, roll: 0, squash: 0, grind: null, loop: null, padT: 0, noRail: 0, done: [], ps: 0, st: 0, from: [x, z], safe: { x, z, yaw } }); }
   // Autopilot: aim a little ahead on the route, at the speed marked there.
   auto(k = 1) {
     let best = 1e9, b = this.i; const r = this.route, n = r.length, I = j => r.closed ? j % n : Math.min(n - 1, j);
@@ -40,7 +40,7 @@ export class Ride {
     this.tt = tt; this.trick = BIG[k]; this.ut = 0; return true;
   }
   hop() {
-    if (this.sink || this.down || this.air) return false;
+    if (this.sink || this.down || this.air || this.loop) return false;
     if (this.grind) this.offRail(HOP); else { this.vy = Math.max(HOP, this.vy + 2.2); this.takeoff(); }
     this.ev.push({ t: 'hop' }); return true;
   }
@@ -54,6 +54,7 @@ export class Ride {
     if (this.demo) { this.idle = this.v < 1.2 && !this.air ? (this.idle || 0) + dt : 0; if (this.idle > 1.5) { this.idle = 0; this.place(this.i - 25); } }
     this.noRail = Math.max(0, this.noRail - dt); this.squash *= 1 - 5 * dt; this.wheel += this.v * dt / .25;
     if (this.grind) return this.stepRail(dt, inp);
+    if (this.loop) return this.stepLoop(dt);
 
     this.boostT = Math.max(0, this.boostT - dt); const want = inp.yaw, boosting = this.boosting = this.boostT > 0 && want !== null, top = boosting ? BOOST : inp.v ?? 0;
     if (!this.air) {
@@ -61,7 +62,7 @@ export class Ride {
         const d = wrap(want - this.yaw), r = 4.4 - Math.min(this.v, 14) * .13, s = clamp(d * 7, -r, r); this.yaw += s * dt; this.steer += (s - this.steer) * Math.min(1, dt * 12);
         if (Math.abs(d) > 1.2) this.v *= 1 - (Math.abs(d) > 2.2 && !inp.auto ? 4 : 1.6) * dt;
       } else this.steer *= 1 - 8 * dt;
-      if (want !== null && top > this.v) this.v = Math.min(top, this.v + (boosting ? 13 : 8.5) * (1 - this.v / 22) * dt); else this.v = Math.max(want === null ? 0 : top, this.v - (want === null ? 3.2 : inp.auto ? 8 : 2.2) * dt);
+      if (this.padT > 0 && !inp.brake) this.padT -= dt; else if (want !== null && top > this.v) this.v = Math.min(top, this.v + (boosting ? 13 : 8.5) * (1 - this.v / 22) * dt); else this.v = Math.max(want === null ? 0 : top, this.v - (want === null ? 3.2 : inp.auto ? 8 : 2.2) * dt);
       if (inp.brake) this.v = Math.max(0, this.v - 9 * dt);
     } else { this.steer *= 1 - 3 * dt; if (want !== null && !inp.auto) this.yaw += clamp(wrap(want - this.yaw) * 2, -.8, .8) * dt; }
 
@@ -89,12 +90,26 @@ export class Ride {
       if (yb > h + .012 && this.v > 1.5) { this.y = Math.max(yb, h); this.vy -= G * dt; const lift = this.vy > 2.4 || this.y - h > 1; this.x = nx; this.z = nz; this.takeoff(); if (lift) this.ev.push({ t: 'jump' }); }
       else { this.y = h; this.vy = vy; if (Math.abs(slope) < 1.2) this.v = clamp(this.v - G * slope * .45 * dt, 0, 21); }
     }
+    if (!this.air && !this.down && PADS.length) this.stunt(this.x, this.z, nx, nz);
     this.x = nx; this.z = nz; this.crank += (this.air ? 0 : want !== null && top >= this.v - .5 ? this.v * .55 : 0) * dt * 2;
     if (!this.air && sunk(nx, nz, h)) { this.sink = 1; this.trick = null; this.ev.push({ t: 'splash' }); return; }
     if (!this.air && !this.down && (this.st += dt) > .5 && !inWater(nx, nz, 1.6) && !islet(nx, nz)) { this.st = 0; this.safe = { x: nx, z: nz, yaw: this.yaw }; }
     const s = Math.sin(this.yaw) * .5, c = Math.cos(this.yaw) * .5; let tp;
     if (this.air) tp = -Math.atan2(this.vy, Math.max(this.v, 3)) * .75; else { const f = heightAt(nx + s, nz + c), b = heightAt(nx - s, nz - c); tp = Math.abs(f - b) < 1.5 ? -Math.atan2(f - b, 1) : 0; }
     this.pitch += (tp - this.pitch) * Math.min(1, dt * (this.air ? 6 : 16)); this.roll += ((this.air ? 0 : clamp(-this.steer * this.v * .034, -.55, .55)) - this.roll) * Math.min(1, dt * 9);
+  }
+  // Strips, vents and loops, touched while moving from x, z to nx, nz
+  stunt(x, z, nx, nz) {
+    const p = padAt(nx, nz, this.y); if (p) {
+      if (p.up) { this.v = Math.min(this.v, p.v); this.vy = p.up; this.takeoff(); this.ev.push({ t: 'vent' }); return; }
+      if (Math.cos(this.yaw - p.rot) > .5) { if (this.padT < .8) this.ev.push({ t: 'strip' }); this.v = Math.max(this.v, p.v); this.padT = 1.4; }
+    }
+    if (this.v >= LOOP_V) for (const L of LOOPS) { const at = (a, b) => (a - L.x) * L.s + (b - L.z) * L.c; if (at(x, z) < 0 && at(nx, nz) >= 0 && Math.abs((nx - L.x) * L.c - (nz - L.z) * L.s) < 1.9 && Math.cos(this.yaw - L.yaw) > .8 && Math.abs(this.y - L.y) < 1) { this.loop = { L, a: 0, off: (nx - L.x) * L.c - (nz - L.z) * L.s }; this.yaw = L.yaw; this.steer = 0; this.ev.push({ t: 'loop' }); return; } }
+  }
+  stepLoop(dt) { // round the inside, upside down at the top, wheels always on the track
+    const q = this.loop, L = q.L, R = L.r - 1.08; q.a += Math.max(10, this.v - 2.5 * (1 - Math.cos(q.a))) / R * dt; if (q.a >= 6.2832) { q.a = 6.2832; this.loop = null; }
+    const f = Math.sin(q.a) * R, side = q.off * (1 - q.a / 6.2832) + L.shift * q.a / 6.2832; this.x = L.x + L.s * f + L.c * side; this.z = L.z + L.c * f - L.s * side; this.y = L.y + (1 - Math.cos(q.a)) * R; this.pitch = -q.a; this.roll = 0; this.yaw = L.yaw; this.squash = .35;
+    if (!this.loop) { this.y = heightAt(this.x, this.z); this.pitch = 0; this.vy = 0; this.ps = 0; this.ev.push({ t: 'loopEnd' }); }
   }
   grab({ r, s, dir }) {
     if (this.trick) { this.done.push(this.trick); this.trick = null; }

@@ -16,7 +16,7 @@ const paint = () => new Promise(r => setTimeout(r, 30)); await paint();
 
 const city = buildCity(), sound = new Sound(); await paint(); let view; try { view = new View($('view'), $('stage'), city); } catch (e) { $('load').textContent = 'Barspin Bay needs 3D graphics, which are turned off or missing here.'; throw e; }
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
-const BUZZ = { hop: 'light', land: 'medium', grind: 'medium', crash: 'heavy', splash: 'heavy', bump: 'medium', token: 'light', gap: 'success', result: 'success', boost: 'medium' };
+const BUZZ = { hop: 'light', land: 'medium', grind: 'medium', crash: 'heavy', splash: 'heavy', bump: 'medium', token: 'light', gap: 'success', result: 'success', boost: 'medium', strip: 'light', vent: 'heavy', loop: 'medium' };
 const app = {
   sound, view, canBuzz: !!native || 'vibrate' in navigator, paused: false, mode: 'title',
   buzz(k) { const b = BUZZ[k]; if (!b || !app.game.save.set.buzz || app.game.demo) return; native ? post({ buzz: b }) : navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.({ light: 8, medium: 16, heavy: 40, success: [12, 40, 20] }[b]); },
@@ -39,7 +39,7 @@ const STEPS = ['high', 'medium', 'low'], perf = { // in Auto, step the graphics 
 const tell = (k, e) => {
   const g = app.game, h = g?.hero; if (!g) return; const demo = g.demo; if (!demo) { sound.play(k, e); app.buzz(k); }
   if (k === 'land') { view.puff(h.x, h.y, h.z, 7, 2.2, .26); learned('trick', e.tricks.length); } else if (k === 'splash') { view.puff(h.x, 0, h.z, 18, 5, .3); if (!demo) ui.pop('Splash', 'Back on dry land in a second'); } else if (k === 'crash') { view.puff(h.x, h.y, h.z, 9, 2.4, .24); if (!demo) ui.pop(e.why === 'trick' ? 'Landed too early' : 'Crash', e.why === 'trick' ? 'Finish the trick before the wheels touch' : ''); }
-  if (demo) return;
+  if (k === 'vent') view.puff(h.x, h.y, h.z, 14, 4, .3); if (demo) return;
   if (k === 'combo') ui.combo(e); else if (k === 'bank') { ui.combo(null); ui.pop(num(e.total), e.names.slice(-3).join(' + ')); } else if (k === 'lost') ui.combo(null); else if (k === 'gap') ui.pop(e.gap.name, 'New gap, 100 cred'); else if (k === 'token') ui.pop(`${e.n} of ${e.of}`, 'Token, 10 cred'); else if (k === 'spot') ui.pop(e.spot.name, 'New place, 20 cred'); else if (k === 'kit') setTimeout(() => ui.pop(e.name, 'New bike in the garage'), 2100);
   else if (k === 'offer') ui.offer(e, g); else if (k === 'begin') { ui.combo(null); ui.unhint(); } else if (k === 'count') ui.count(e); else if (k === 'lap') ui.pop(`Lap ${e.n}`, `of ${e.of}`); else if (k === 'result') { if (!e.quit) { app.set('result'); ui.result(e); } } else if (k === 'save') app.store(); else if (k === 'hop') learned('hop', 1); else if (k === 'arrive') ui.unhint();
 };

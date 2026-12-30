@@ -1,7 +1,7 @@
 // Building blocks for the city: streets, ramps, rails, buildings, houses and street furniture.
 // Each piece draws itself and adds its shape to the ride surface.
 import { Geo, M, T, rng } from './geo.js';
-import { WALK, prim, solid, railLine, heightAt, terrain } from './surface.js';
+import { WALK, prim, solid, railLine, heightAt, terrain, pad, loop } from './surface.js';
 import { nearRoute } from './routes.js';
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -67,6 +67,25 @@ export function makeKit(seedNo) {
     ramp(b[0], b[1], w, down, h, rot + PI, 1.15, m, { y0, type, noLip: 1 });
   };
 
+  // Speed strip: arrows on a dark mat. v is the speed it gives.
+  const boost = (x, z, rot, v = 19, w = 4.4, d = 6) => {
+    const s = Math.sin(rot), c = Math.cos(rot), y = heightAt(x, z), P = (lx, lz, up) => [x + lx * c + lz * s, y + up, z - lx * s + lz * c]; pad(x, z, w, d, rot, v); light(x, z, 6, GRN, .8);
+    G.quad(P(-w / 2, d / 2, .025), P(w / 2, d / 2, .025), P(w / 2, -d / 2, .025), P(-w / 2, -d / 2, .025), M.black, T.mark, 0, 1, 1, [0, 1, 0]);
+    for (let k = 0; k < 4; k++) { const b = -d / 2 + .3 + k * 1.35, a = w * .4; for (const q of [-1, 1]) G.quad(P(q * a, b, .045), P(0, b + .8, .045), P(0, b + 1.35, .045), P(q * a, b + .55, .045), M.ride, T.mark, 0, 1, 1, [0, 1, 0]); }
+  };
+  // Air vent: a grille that blows the bike up at speed up, moving on at v.
+  const vent = (x, z, up, v, w = 5) => {
+    const y = heightAt(x, z); pad(x, z, w, w, 0, v, up); light(x, z, 8, GRN, 1); G.poly(rect(x - w / 2, z - w / 2, x + w / 2, z + w / 2), [], y + .025, M.black, T.mark); for (let k = -w / 2 + .5; k < w / 2; k += .8) G.poly(rect(x - w / 2 + .4, z + k, x + w / 2 - .4, z + k + .22), [], y + .05, M.metal, T.mark);
+    for (const r of [.62, 1.35]) G.ribbon(ring(x, z, () => r, 20), .24, y + .06, M.ride, T.mark, 0, true); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.box(x + a * (w / 2 + .2), y, z + b * (w / 2 + .2), .4, .5, .4, M.accB);
+  };
+  // The loop: a band of track that winds round once and comes down beside where it started
+  const loopTrack = (x, z, yaw, r = 5.5, shift = 3.6, w = 3) => {
+    const s = Math.sin(yaw), c = Math.cos(yaw), y = heightAt(x, z), N = 44; loop(x, z, yaw, r, shift); const P = (a, q, o) => { const f = Math.sin(a) * (r + o), l = shift * a / 6.2832 + q; return [x + s * f + c * l, y + r - Math.cos(a) * (r + o) + .03, z + c * f - s * l]; };
+    for (let i = 0; i < N; i++) { const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, m = (a + b) / 2, n = [-Math.sin(m) * s, Math.cos(m), -Math.sin(m) * c]; S.quad(P(a, -w / 2, 0), P(a, w / 2, 0), P(b, w / 2, 0), P(b, -w / 2, 0), i % 4 < 2 ? M.accB : M.trim, 0, 0, 1, 1, n); S.quad(P(a, -w / 2, .16), P(a, w / 2, .16), P(b, w / 2, .16), P(b, -w / 2, .16), M.accA, 0, 0, 1, 1, n.map(v => -v)); for (const q of [-1, 1]) S.rod(P(a, q * w / 2, .08), P(b, q * w / 2, .08), .1, M.ride, 5); }
+    for (const [a, q] of [[2.2, -1], [4.08, 1], [2.2, 1], [4.08, -1]]) { const p = P(a, q * w / 2, .1), o = [x + s * Math.sin(a) * (r + 3) + c * (shift / 2 + q * (w / 2 + shift / 2 + 1)), y, z + c * Math.sin(a) * (r + 3) - s * (shift / 2 + q * (w / 2 + shift / 2 + 1))]; S.rod(o, p, .13, M.metal, 6); solid(o[0], o[2], .5, .5, y + 2); }
+    light(x, z, 13, AMB, 1); footprint(x + c * shift / 2, z - s * shift / 2, 4, 4, 1);
+  };
+
   /* ---------- buildings ---------- */
   const awn = [M.accA, M.accB, M.accC], walls = [M.wallA, M.wallB, M.wallC, M.wallD, M.wallE];
   const clutter = (x0, z0, x1, z1, y, h) => {
@@ -118,8 +137,8 @@ export function makeKit(seedNo) {
   const bin = (x, z) => { S.cyl(x, .1, z, .28, .32, .85, M.metal, { seg: 8 }); solid(x, z, .6, .6, .9); };
   const container = (x, z, y, m, along) => { const w = along ? 6.1 : 2.5, d = along ? 2.5 : 6.1; S.box(x, y, z, w, 2.6, d, m, { type: T.corr, top: m, topType: T.corr }); solid(x, z, w, d, y + 2.6); footprint(x, z, w, d, 2.6); };
   const boat = (x, z, rot, m, sail) => { S.box(x, -.55, z, .9, .5, 2.3, m, { rot, tw: 1.3, td: 2.9, top: M.wood }); if (sail) { S.cyl(x, -.1, z, .05, .04, 3.6, M.trunk, { seg: 5 }); const c = Math.cos(rot), s = Math.sin(rot); S.tri([x, 3.4, z], [x - 1.7 * s, .5, z - 1.7 * c], [x, .5, z], [c, 0, -s], M.trim); S.tri([x, 3.1, z], [x + 1.3 * s, .5, z + 1.3 * c], [x, .5, z], [c, 0, -s], M.accA); } };
-  const lakeWater = (L, f, n = 160) => { for (let k = 0; k < n; k++) for (let j = 0; j < 8; j++) { const t0 = k / n * 6.28319, t1 = (k + 1) / n * 6.28319, a = j / 8, b = (j + 1) / 8, P = (t, q) => [L.x + Math.cos(t) * f(t) * q, -.42, L.z + Math.sin(t) * f(t) * q]; W.tri(P(t0, a), P(t0, b), P(t1, b), [0, 1, 0], M.water, T.water, 0, [a, 0], [b, 0], [b, 0]); W.tri(P(t0, a), P(t1, b), P(t1, a), [0, 1, 0], M.water, T.water, 0, [a, 0], [b, 0], [a, 0]); } };
-  return { G, S, W, lights, trees, foot, RND, rr, pick, light, footprint, free, tree, rect, ring, strip, block, land, ramp, deck, edge, rail, table, clutter, building, house, lamp, pit, bench, umbrella, cart, planter, bin, container, boat, lakeWater, awn, walls };
+  const lakeWater = (L, f, n = 160, y = -.42) => { for (let k = 0; k < n; k++) for (let j = 0; j < 8; j++) { const t0 = k / n * 6.28319, t1 = (k + 1) / n * 6.28319, a = j / 8, b = (j + 1) / 8, P = (t, q) => [L.x + Math.cos(t) * f(t) * q, y, L.z + Math.sin(t) * f(t) * q]; W.tri(P(t0, a), P(t0, b), P(t1, b), [0, 1, 0], M.water, T.water, 0, [a, 0], [b, 0], [b, 0]); W.tri(P(t0, a), P(t1, b), P(t1, a), [0, 1, 0], M.water, T.water, 0, [a, 0], [b, 0], [a, 0]); } };
+  return { G, S, W, lights, trees, foot, RND, rr, pick, light, footprint, free, tree, rect, ring, strip, block, land, ramp, deck, edge, rail, table, boost, vent, loopTrack, clutter, building, house, lamp, pit, bench, umbrella, cart, planter, bin, container, boat, lakeWater, awn, walls };
 }
 
 export function carGeo(S, m, x = 0, y = 0, z = 0, rot = 0, van) {

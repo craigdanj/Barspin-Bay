@@ -68,3 +68,12 @@ export function findRail(x, y, z, yaw, reach = 1) {
   }
   return best;
 }
+
+/* ---------- speed strips, air vents and loops ---------- */
+// A strip sets a speed, v. A vent throws the bike up at speed up, and slows it to v so it lands where it should.
+export const PADS = [], LOOPS = [];
+export const pad = (x, z, w, d, rot, v, up = 0) => PADS.push({ x, z, w, d, rot, v, up, y: heightAt(x, z), c: Math.cos(rot), s: Math.sin(rot) });
+export const padAt = (x, z, y) => { for (const p of PADS) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c - dz * p.s) < p.w / 2 && Math.abs(dx * p.s + dz * p.c) < p.d / 2 && Math.abs(y - p.y) < 1.2) return p; } return null; };
+// A loop is entered at x, z heading yaw. It is a circle of radius r that comes down shift metres to one side.
+export const loop = (x, z, yaw, r, shift) => LOOPS.push({ x, z, r, shift, y: heightAt(x, z), yaw, s: Math.sin(yaw), c: Math.cos(yaw) });
+export const LOOP_V = 11; // slower than this and the bike just rolls underneath

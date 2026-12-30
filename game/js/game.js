@@ -63,6 +63,7 @@ export class Game {
         if (names.length || big) { if (!names.length) names.push('Big air'); if (this.inZone()) this.chain(names, pts, more); }
       } else if (e.t === 'grind') { if (this.inZone()) this.chain([...e.tricks.map(t => t.name), 'Grind'], this.tricks(e.tricks) + 60, 1 + e.tricks.length); }
       else if (e.t === 'grindEnd') { h.boost = Math.min(3, h.boost + e.d * .04); if (this.combo) { this.combo.pts += e.d * 14; this.tell('combo', this.combo); } }
+      else if (e.t === 'loop') { h.boost = Math.min(3, h.boost + .5); if (this.inZone()) this.chain(['Loop'], 400, 1); }
       else if (e.t === 'crash' || e.t === 'splash') { if (this.combo) this.tell('lost', this.combo); this.combo = null; }
     }
   }
@@ -70,10 +71,11 @@ export class Game {
   /* ---------- time ---------- */
   sim(dt, inp) {
     const h = this.hero; if (this.demo) { inp = h.auto(); if (h.air && !h.trick && h.airT > .06 && h.airT < .09) { const t = h.predict().t; if (t > .62) h.doTrick([4, 1, 3, 2, 0][this.tn++ % 5] === 4 && t < .95 ? 1 : [4, 1, 3, 2, 0][(this.tn - 1) % 5]); } }
+    if (this.demo && h.air && h.trick && h.ut > .25 && h.ut < .27) h.doTrick(TRICKS.indexOf(h.trick));
     if (this.phase === 'ready') { h.v = 0; inp = { yaw: null, v: 0 }; } h.step(dt, inp);
     for (const r of this.rivals) {
       if (this.phase === 'ready' && this.job.kind === 'race') continue; let k = r.k; const race = this.phase === 'on' && this.job.kind === 'race'; if (race && !r.end) { const gap = this.far(r) - this.far(h); if (gap > 35) k *= .9; else if (gap < -30) k *= 1.06; } if (r.end) { r.step(dt, { yaw: null, v: 0, auto: true }); continue; }
-      r.step(dt, r.auto(k)); if (r.air && !r.trick && r.airT > .06 && r.airT < .09 && r.predict().t > .95) r.doTrick(this.tn++ % 5);
+      r.step(dt, r.auto(k)); if (r.air && !r.trick && r.airT > .06 && r.airT < .09 && r.predict().t > .95) r.doTrick(this.tn++ % 5); else if (r.air && r.trick && r.ut > .25 && r.ut < .27) r.doTrick(TRICKS.indexOf(r.trick));
       if (race) { if (r.route.closed && r.last - r.i > r.route.length / 2) r.lap++; r.last = r.i; if (r.lap >= this.laps && r.route.closed ? r.i >= this.job.at : !r.route.closed && r.i >= r.route.length - 4) { r.end = this.t; } }
     }
   }
@@ -86,7 +88,7 @@ export class Game {
     this.heroEvents(); this.traffic.step(dt, [h, ...this.rivals]); this.people.step(dt, h); for (const p of this.people.list) if (p.fresh) { p.fresh = false; this.tell('dodge', p); }
     if (h.y < 1.2 && !this.demo && !h.down) for (const c of this.traffic.cars) { const ex = h.x - c.x, ez = h.z - c.z, f = ex * c.dx + ez * c.dz, s = ex * c.dz - ez * c.dx; if (Math.abs(f) < 2.7 && Math.abs(s) < 1.3 && !h.air) { const side = Math.sign(s) || 1; if (h.v > 9) { h.v = 2; h.crash('car'); } else this.tell('bump'); h.x = c.x + c.dx * f + c.dz * side * 1.4; h.z = c.z + c.dz * f - c.dx * side * 1.4; h.v *= .6; } }
     if (this.demo) return;
-    if (this.combo && !h.air && !h.grind) { this.combo.t -= dt; if (this.combo.t <= 0) this.bank(); }
+    if (this.combo && !h.air && !h.grind && !h.loop) { this.combo.t -= dt; if (this.combo.t <= 0) this.bank(); }
 
     TOKENS.forEach((t, i) => { if (!t.got && !F.tokens.includes(i) && near(h, t.x, t.z, 2) && Math.abs(h.y + 1 - t.y) < 2.2) { F.tokens.push(i); this.earn(10); h.boost = Math.min(3, h.boost + .34); this.tell('token', { n: F.tokens.length, of: TOKENS.length, t }); this.tell('save'); } });
     SPOTS.forEach((s, i) => { if (!F.spots.includes(i) && near(h, s.x, s.z, 15)) { F.spots.push(i); this.earn(20); this.tell('spot', { spot: s, n: F.spots.length, of: SPOTS.length }); this.tell('save'); } });
