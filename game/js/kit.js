@@ -68,8 +68,9 @@ export function makeKit(seedNo) {
   };
 
   // Speed strip: arrows on a dark mat. v is the speed it gives.
-  const boost = (x, z, rot, v = 19, w = 4.4, d = 6) => {
-    const s = Math.sin(rot), c = Math.cos(rot), y = heightAt(x, z), P = (lx, lz, up) => [x + lx * c + lz * s, y + up, z - lx * s + lz * c]; pad(x, z, w, d, rot, v); light(x, z, 6, GRN, .8);
+  const boost = (x, z, rot, v = 19, w = 4.4, d = 6, drape) => {
+    const s = Math.sin(rot), c = Math.cos(rot), y = heightAt(x, z), H = drape && [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => heightAt(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c)), sag = drape ? Math.max(0, y - (H[0] + H[1] + H[2] + H[3]) / 4) + .1 : 0,
+      P = (lx, lz, up) => { const u = lx / w + .5, v = lz / d + .5; return [x + lx * c + lz * s, (drape ? (H[0] * (1 - u) + H[1] * u) * (1 - v) + (H[2] * (1 - u) + H[3] * u) * v + sag : y) + up, z - lx * s + lz * c]; }; pad(x, z, w, d, rot, v); light(x, z, 6, GRN, .8);
     G.quad(P(-w / 2, d / 2, .025), P(w / 2, d / 2, .025), P(w / 2, -d / 2, .025), P(-w / 2, -d / 2, .025), M.black, T.mark, 0, 1, 1, [0, 1, 0]);
     for (let k = 0; k < 4; k++) { const b = -d / 2 + .3 + k * 1.35, a = w * .4; for (const q of [-1, 1]) G.quad(P(q * a, b, .045), P(0, b + .8, .045), P(0, b + 1.35, .045), P(q * a, b + .55, .045), M.ride, T.mark, 0, 1, 1, [0, 1, 0]); }
   };

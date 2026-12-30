@@ -8,7 +8,7 @@ export const MATS = ['road', 'walk', 'curb', 'paint', 'lane', 'grass', 'grass2',
   'pedA', 'pedB', 'pedC', 'stone', 'taxi', 'head', 'tail', 'tile', 'base', 'puff', 'skateA', 'skateB', 'sand', 'court', 'jersey4'];
 export const M = Object.fromEntries(MATS.map((k, i) => [k, i]));
 // Surface treatments, drawn by the shader.
-export const T = { plain: 0, windows: 1, shop: 2, curtain: 3, asphalt: 5, pavers: 6, grass: 7, slab: 8, wood: 9, roof: 10, tiles: 11, leaf: 12, water: 13, dirt: 14, corr: 15, skate: 17, glow: 19, stripes: 20, parking: 21, leg: 22, mark: 23, skylight: 24 };
+export const T = { plain: 0, windows: 1, shop: 2, curtain: 3, asphalt: 5, pavers: 6, grass: 7, slab: 8, wood: 9, roof: 10, tiles: 11, leaf: 12, water: 13, dirt: 14, corr: 15, fall: 16, skate: 17, glow: 19, stripes: 20, parking: 21, leg: 22, mark: 23, skylight: 24, wild: 25 };
 
 export function rng(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

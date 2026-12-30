@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Geo, M, T } from './geo.js';
 import { carGeo } from './kit.js';
-import { LAND, heightAt, inWater } from './surface.js';
+import { LAND, TERRAIN, heightAt, inWater, level } from './surface.js';
 import { shared as U, material, WORLD, quadVert, brightFrag, blurFrag, finishFrag } from './shader.js';
 import { skyAt } from './sky.js';
 import { RiderModel } from './rider.js';
@@ -44,6 +44,8 @@ export class View {
     const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
     for (const l of city.lights) { const x = (l.x / WORLD + .5) * S, y = (l.z / WORLD + .5) * S, r = l.r * 4.9, q = g.createRadialGradient(x, y, 0, x, y, r), f = k => `rgba(${l.c.join()},${k * l.i})`; q.addColorStop(0, f(.72)); q.addColorStop(.25, f(.5)); q.addColorStop(.6, f(.17)); q.addColorStop(1, f(0)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
     const lt = new THREE.CanvasTexture(c); lt.flipY = false; lt.generateMipmaps = false; lt.minFilter = THREE.LinearFilter; lt.colorSpace = THREE.NoColorSpace; U.uLM.value = lt;
+    // On a mountain, light and shade need to know how high the ground is
+    const m = LAND.hills ? WORLD : 1, hd = new Uint16Array(m * m); if (m > 1) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) hd[j * m + i] = THREE.DataUtils.toHalfFloat(TERRAIN[0].at(i + .5 - m / 2, j + .5 - m / 2)); const ht = new THREE.DataTexture(hd, m, m, THREE.RedFormat, THREE.HalfFloatType); ht.unpackAlignment = 2; ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true; U.uGH.value = ht;
   }
   actors(city) {
     this.hero = new RiderModel(this.mAct); this.scene.add(this.hero.root); this.riders = [[M.jersey2, M.accC], [M.jersey3, M.accB], [M.jersey4, M.trim]].map(([jersey, frame]) => { const m = new RiderModel(this.mCity, { jersey, frame, helmet: M.trim, pants: M.black }); this.scene.add(m.root); return m; });
@@ -92,14 +94,14 @@ export class View {
     const g2 = game.job?.kind === 'race' && game.phase !== 'free' ? game.gates[game.gate + 1] : null; this.goal2.visible = !!g2; if (g2) this.goal2.position.set(g2.x, Math.max(0, heightAt(g2.x, g2.z)) + .1, g2.z);
     this.jobM.forEach((m, i) => { const on = !game.demo && !game.job, ok = on && game.canStart(JOBS[i]); m.a.visible = on; m.b.visible = ok; m.b.rotation.y = t * 1.2; m.b.position.y = m.y + 2.6 + Math.sin(t * 2.4 + i) * .2; m.a.scale.setScalar(ok ? 1 : .6); }); this.tokM.forEach((m, i) => { m.visible = !game.demo && !game.found.tokens.includes(i); m.rotation.y = t * 2.2 + i; });
     const tr = this.trail, N = this.TN; if (h.air && h.airT > .05 || h.grind || h.boosting) tr.unshift([h.x, h.y + .3, h.z]); else { tr.pop(); tr.pop(); } if (tr.length > N) tr.length = N; const p = this.trailG.attributes.position; for (let i = 0; i < N; i++) { const q = tr[Math.min(i, tr.length - 1)] || [0, -9, 0], r = tr.length ? .2 * (1 - i / N) : 0, a = tr[Math.min(i + 1, tr.length - 1)] || q, b = tr[Math.max(0, Math.min(i, tr.length - 1) - 1)] || q; let dx = b[2] - a[2], dz = a[0] - b[0]; const l = Math.hypot(dx, dz) || 1; dx *= r / l; dz *= r / l; p.setXYZ(i * 2, q[0] - dx, q[1], q[2] - dz); p.setXYZ(i * 2 + 1, q[0] + dx, q[1], q[2] + dz); } p.needsUpdate = true;
-    this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
+    if (dt) this.fade += (1 - this.fade) * Math.min(1, dt * 2.6); this.boostK += ((h.boosting ? 1 : 0) - this.boostK) * Math.min(1, dt * 6);
   }
   render(game) {
     this.size(); const { r, scene, cam, rcam, mCity, W, H } = this, { p, ext } = this.aim(), s = skyAt(game.save.tod, KITS[game.save.kit], game.wx); r.info.reset();
     s.pal.forEach((c, i) => U.uPal.value[i].copy(c)); U.uTime.value = this.clock % 4000; U.uN.value = s.n; U.uL.value = s.lamps; U.uWet.value = s.wet; U.uSun.value.copy(s.sun); U.uSunC.value.fromArray(s.sunC); U.uSky.value.fromArray(s.sky); U.uGnd.value.fromArray(s.gnd); U.uFog.value.fromArray(s.fog); mCity.uniforms.uCut.value = 1;
     const L = this.sun, sc = L.shadow.camera, far = Math.max(210, ext * 1.7), tx = ext * 8 / this.q.shadow; if (Math.abs(sc.right - ext) > .01) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = 1; sc.far = far * 2.3; sc.updateProjectionMatrix(); } const sp = p.clone(); sp.x = Math.round(sp.x / tx) * tx; sp.z = Math.round(sp.z / tx) * tx; L.target.position.copy(sp); L.position.copy(sp).addScaledVector(s.sun, far); L.target.updateMatrixWorld(); r.shadowMap.needsUpdate = true;
     const bg = (this.bg ??= new THREE.Color()); U.uReflOn.value = 0; U.uRefl.value = this.none;
-    if (s.wet > .01 || this.wetView(p, ext)) { // mirror image, for water and wet streets
+    if (s.wet > .01 && !LAND.hills || this.wetView(p, ext)) { // mirror image, for water and wet streets
       rcam.position.set(cam.position.x, -cam.position.y, cam.position.z); const u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); rcam.up.set(u.x, -u.y, u.z); rcam.lookAt(p.x, -p.y, p.z); rcam.updateMatrixWorld(true); rcam.projectionMatrix.copy(cam.projectionMatrix); rcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
       U.uTexMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(rcam.projectionMatrix).multiply(rcam.matrixWorldInverse); U.uClip.value = 1; const c = mCity.uniforms.uCut.value; mCity.uniforms.uCut.value = 0; this.water.visible = false; r.setRenderTarget(this.rf); r.setClearColor(bg.setRGB(...s.back), 1); r.render(scene, rcam); this.water.visible = true; U.uClip.value = 0; mCity.uniforms.uCut.value = c; U.uReflOn.value = 1; U.uRefl.value = this.rf.texture;
     }
@@ -108,5 +110,5 @@ export class View {
     const f = this.pF.uniforms; f.tC.value = this.rt.texture; f.tB.value = b1.texture; f.tB2.value = b4.texture; f.uRes.value.set(W, H); f.uTime.value = this.clock % 500; f.uPx.value = Math.max(.8, this.dpr * Math.min(1.25, H / this.dpr / 720)); f.uTilt.value = 1; f.uN.value = s.n; f.uRain.value = s.rain; f.uBoost.value = this.boostK; f.uFade.value = this.fade; this.draw(this.pF, null);
     return s;
   }
-  wetView(p, e) { for (const a of [-1, -.5, 0, .5, 1]) for (const b of [-1, -.5, 0, .5, 1]) if (inWater(p.x + a * e, p.z + b * e)) return true; return false; }
+  wetView(p, e) { for (const a of [-1, -.5, 0, .5, 1]) for (const b of [-1, -.5, 0, .5, 1]) if (inWater(p.x + a * e, p.z + b * e) && Math.abs(level(p.x + a * e, p.z + b * e)) < 1) return true; return false; }
 }
