@@ -42,7 +42,7 @@ There are 8 bikes to earn. Tailwhip Town adds speed strips, air vents and a loop
   - `ride.js` is the bike, `game.js` the rules, `traffic.js` cars and people.
   - `sky.js` sets the time of day and weather, `shader.js` the look, `view.js` draws it, `chart.js` draws the full map.
 - `ios/` and `android/` are small apps around it. They add vibration and saving, and never use the network.
-- `icon/make.py` draws the app icon and writes every size.
+- `icon/icon.png` is the app icon, and `icon/make.py` makes every size from it.
 - `look-prototypes/` has the three looks the style was chosen from.
 
 ## Checks
